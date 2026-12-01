@@ -267,9 +267,7 @@ class CbModelGenerator {
       {required bool allNullable}) {
     final entries = <String>[];
     for (final f in model.fields) {
-      if (f.isId || f.isCreatedAt || f.isUpdatedAt || _isRelationField(f)) {
-        continue;
-      }
+      if (_isOmittedFromInput(f, isCreate: !allNullable)) continue;
       final name = f.name;
       final dartType = _toDartType(f.type);
       final nullable = allNullable || _isCreateInputFieldNullable(f);
@@ -300,6 +298,25 @@ class CbModelGenerator {
     }
     return 'return <String, dynamic>{${entries.join(', ')},};';
   }
+
+  /// Whether [f] is left out of a Create/Update input class and its `toJson`.
+  ///
+  /// Relation objects and the `@default(now())` / `@updatedAt` timestamps are
+  /// never part of an input. An `@id` field is left out when something else
+  /// supplies it (`@default(uuid())`, `autoincrement()`, ...), but a primary
+  /// key with no default has to come from the caller, so it stays in the
+  /// create input, where it is required. Update inputs never carry the id.
+  bool _isOmittedFromInput(PrismaField f, {required bool isCreate}) {
+    if (f.isCreatedAt || f.isUpdatedAt || _isRelationField(f)) return true;
+    if (!f.isId) return false;
+    return !(isCreate && _isCallerSuppliedId(f));
+  }
+
+  /// A primary key the database and the client cannot fill in: an `@id` field
+  /// with no `@default`, such as a natural key or a foreign key used as the
+  /// primary key.
+  bool _isCallerSuppliedId(PrismaField f) =>
+      f.isId && f.defaultValue == null && !f.hasEmptyListDefault;
 
   /// Whether a CreateInput field is nullable in the generated Dart class.
   bool _isCreateInputFieldNullable(PrismaField f) {
@@ -461,9 +478,7 @@ class CbModelGenerator {
   Class _buildCreateInput(PrismaModel model) {
     final params = <Parameter>[];
     for (final f in model.fields) {
-      if (f.isId || f.isCreatedAt || f.isUpdatedAt || _isRelationField(f)) {
-        continue;
-      }
+      if (_isOmittedFromInput(f, isCreate: true)) continue;
       params.add(_createInputParam(f));
     }
     _addRelationWriteParams(model, params);
@@ -515,9 +530,7 @@ class CbModelGenerator {
   Class _buildUpdateInput(PrismaModel model) {
     final params = <Parameter>[];
     for (final f in model.fields) {
-      if (f.isId || f.isCreatedAt || f.isUpdatedAt || _isRelationField(f)) {
-        continue;
-      }
+      if (_isOmittedFromInput(f, isCreate: false)) continue;
       final dartType = _toDartType(f.type);
       params.add(Parameter((p) => p
         ..name = f.name
