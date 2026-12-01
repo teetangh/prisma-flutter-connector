@@ -28,7 +28,7 @@ Add `prisma_flutter_connector` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  prisma_flutter_connector: ^1.0.0
+  prisma_flutter_connector: ^1.0.1
   postgres: ^3.5.9
   freezed_annotation: ^2.4.4
   json_annotation: ^4.9.0
