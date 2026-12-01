@@ -318,6 +318,53 @@ class RequiredFieldException extends PrismaException {
   }
 }
 
+/// A unique-keyed operation was called without a usable unique key.
+///
+/// Thrown by `findUnique`, `update`, `delete` and `upsert` when the `where`
+/// argument selects no key at all (for example a `WhereUniqueInput` whose
+/// fields are all `null`). Without this check such a call would compile to a
+/// statement with no `WHERE` clause and touch every row of the table.
+///
+/// It extends [RequiredFieldException] (the key is a required value that is
+/// missing), so an exhaustive `switch` over [PrismaException] written against
+/// 1.0.0 keeps compiling.
+class InvalidWhereUniqueException extends RequiredFieldException {
+  /// The operation that was refused (`update`, `delete`, `upsert`, ...).
+  final String? operation;
+
+  const InvalidWhereUniqueException(
+    super.message, {
+    super.code = 'P2012',
+    super.originalError,
+    super.context,
+    super.model,
+    this.operation,
+  }) : super(field: 'where');
+
+  /// Build the standard message for [operation] on [model].
+  factory InvalidWhereUniqueException.emptyKey({
+    required String operation,
+    String? model,
+  }) {
+    final target = model == null ? operation : '$model.$operation';
+    final bulk = switch (operation) {
+      'update' => ' Use updateMany for a deliberate bulk update.',
+      'delete' => ' Use deleteMany for a deliberate bulk delete.',
+      _ => '',
+    };
+    return InvalidWhereUniqueException(
+      '$target needs a unique key in `where`, but none was given. '
+      'Refusing to run it without a predicate because it would not be '
+      'limited to one row.$bulk',
+      model: model,
+      operation: operation,
+    );
+  }
+
+  @override
+  String toString() => 'InvalidWhereUniqueException [$code]: $message';
+}
+
 /// Related record not found.
 ///
 /// Thrown when trying to connect/disconnect a relation to a non-existent record.

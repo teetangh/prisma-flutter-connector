@@ -10,6 +10,8 @@ library;
 import 'dart:convert';
 
 import 'package:prisma_flutter_connector/src/runtime/adapters/types.dart';
+import 'package:prisma_flutter_connector/src/runtime/errors/prisma_exceptions.dart';
+import 'package:prisma_flutter_connector/src/runtime/ids/cuid.dart';
 import 'package:prisma_flutter_connector/src/runtime/query/json_protocol.dart';
 import 'package:prisma_flutter_connector/src/runtime/query/relation_compiler.dart';
 import 'package:prisma_flutter_connector/src/runtime/schema/schema_registry.dart';
@@ -225,6 +227,10 @@ class SqlCompiler {
     }
   }
 
+  /// Whether [action] is a find that must be addressed by a unique key.
+  bool _isUniqueFind(String action) =>
+      action == 'findUnique' || action == 'findUniqueOrThrow';
+
   /// Compile a SELECT query (findUnique, findFirst, findMany).
   SqlQuery _compileFindQuery(JsonQuery query, {required bool single}) {
     final args = query.args.arguments ?? {};
@@ -383,6 +389,15 @@ class SqlCompiler {
       }
     }
 
+    // findUnique must select by a key: with no predicate it would return an
+    // arbitrary row (`SELECT ... LIMIT 1`).
+    if (_isUniqueFind(query.action) && effectiveWhere.isEmpty) {
+      throw InvalidWhereUniqueException.emptyKey(
+        operation: query.action,
+        model: query.modelName,
+      );
+    }
+
     // Build ORDER BY clause
     // Pass baseAlias when JOINs are present to disambiguate column names
     final orderBy = args['orderBy'];
@@ -532,7 +547,11 @@ class SqlCompiler {
       if (data.containsKey(field.name) || data.containsKey(field.columnName)) {
         continue;
       }
-      if (field.defaultValue == 'uuid()' || field.defaultValue == 'cuid()') {
+      if (field.defaultValue == 'cuid()') {
+        // cuid() has no database-side generator: Prisma Client creates the
+        // value itself, so do the same on every provider.
+        data[field.name] = Cuid.generate();
+      } else if (field.defaultValue == 'uuid()') {
         if (isPg) data[field.name] = const _RawSql('gen_random_uuid()');
       } else if (field.defaultValue == 'now()' || field.isUpdatedAt) {
         data[field.name] = isPg
@@ -765,6 +784,16 @@ class SqlCompiler {
     values.addAll(whereArgs);
     types.addAll(whereTypes);
 
+    // A unique-keyed update must never run without a predicate: an empty key
+    // would otherwise become a table-wide UPDATE. updateMany may still omit
+    // WHERE on purpose.
+    if (query.action == 'update' && whereClause.isEmpty) {
+      throw InvalidWhereUniqueException.emptyKey(
+        operation: 'update',
+        model: query.modelName,
+      );
+    }
+
     final sql = 'UPDATE ${_quoteIdentifier(tableName)} '
         'SET ${setClauses.join(', ')}'
         '${whereClause.isNotEmpty ? ' WHERE $whereClause' : ''}';
@@ -808,6 +837,14 @@ class SqlCompiler {
       where,
       modelName: query.modelName,
     );
+
+    // Same guard as update: `delete` needs a key, `deleteMany` does not.
+    if (query.action == 'delete' && whereClause.isEmpty) {
+      throw InvalidWhereUniqueException.emptyKey(
+        operation: 'delete',
+        model: query.modelName,
+      );
+    }
 
     final sql = 'DELETE FROM ${_quoteIdentifier(tableName)}'
         '${whereClause.isNotEmpty ? ' WHERE $whereClause' : ''}';
@@ -1190,8 +1227,10 @@ class SqlCompiler {
     // Get the conflict key(s) from the where clause
     final conflictKeys = where.keys.toList();
     if (conflictKeys.isEmpty) {
-      throw ArgumentError(
-          'Upsert requires at least one unique field in where clause');
+      throw InvalidWhereUniqueException.emptyKey(
+        operation: 'upsert',
+        model: query.modelName,
+      );
     }
 
     // Autofill @default(uuid()/cuid()/now()) + @updatedAt on the CREATE arm,
@@ -1203,8 +1242,9 @@ class SqlCompiler {
         final present = createData.containsKey(field.name) ||
             createData.containsKey(field.columnName);
         if (!present) {
-          if (field.defaultValue == 'uuid()' ||
-              field.defaultValue == 'cuid()') {
+          if (field.defaultValue == 'cuid()') {
+            createData[field.name] = Cuid.generate();
+          } else if (field.defaultValue == 'uuid()') {
             if (pgLike) {
               createData[field.name] = const _RawSql('gen_random_uuid()');
             }
@@ -1520,8 +1560,9 @@ RETURNING *
             if (targetModel != null) {
               for (final field in targetModel.fields.values) {
                 if (childData.containsKey(field.name)) continue;
-                if (field.defaultValue == 'uuid()' ||
-                    field.defaultValue == 'cuid()') {
+                if (field.defaultValue == 'cuid()') {
+                  childData[field.name] = Cuid.generate();
+                } else if (field.defaultValue == 'uuid()') {
                   if (provider == 'postgresql' || provider == 'supabase') {
                     childData[field.name] = const _RawSql('gen_random_uuid()');
                   }
@@ -1995,7 +2036,8 @@ RETURNING *
     // Add ORDER BY for 'first' operation
     if (operation == 'first' && orderBy != null && orderBy.isNotEmpty) {
       final orderClauses = orderBy.entries
-          .map((e) => '${_quoteIdentifier(e.key)} ${e.value.toUpperCase()}')
+          .map((e) =>
+              '${_quoteIdentifier(e.key)} ${_sortDirection(e.value, e.key)}')
           .join(', ');
       sql.write(' ORDER BY $orderClauses LIMIT 1');
     }
@@ -2336,6 +2378,11 @@ RETURNING *
               break;
             case 'in':
               final list = op.value as List;
+              if (list.isEmpty) {
+                // `IN ()` is a syntax error; an empty list matches no row.
+                conditions.add('(1=0)');
+                break;
+              }
               final placeholders =
                   List.generate(list.length, (_) => _placeholder(paramIndex++));
               conditions.add('$columnName IN (${placeholders.join(', ')})');
@@ -2344,6 +2391,11 @@ RETURNING *
               break;
             case 'notIn':
               final list = op.value as List;
+              if (list.isEmpty) {
+                // Nothing is excluded, so every row matches.
+                conditions.add('(1=1)');
+                break;
+              }
               final placeholders =
                   List.generate(list.length, (_) => _placeholder(paramIndex++));
               conditions.add('$columnName NOT IN (${placeholders.join(', ')})');
@@ -2985,27 +3037,85 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
       String direction;
       String? nullsPosition;
 
+      // Direction and NULLS position are keywords, not values: they cannot be
+      // bound as parameters, so only the known spellings may reach the SQL.
       if (entry.value is Map) {
         // Extended syntax: {sort: 'desc', nulls: 'last'}
-        final options = entry.value as Map<String, dynamic>;
-        direction = options['sort'] == 'desc' ? 'DESC' : 'ASC';
-        nullsPosition = options['nulls'] as String?; // 'first' or 'last'
+        final options = entry.value as Map;
+        direction = _entryDirection(entry.value, entry.key);
+        nullsPosition = _nullsPosition(options['nulls'], entry.key);
       } else {
         // Simple syntax: 'desc' or 'asc'
-        direction = entry.value == 'desc' ? 'DESC' : 'ASC';
+        direction = _entryDirection(entry.value, entry.key);
       }
 
       var clause = '$field $direction';
 
       // Add NULLS positioning if specified and supported
       if (nullsPosition != null && _supportsNullsOrdering()) {
-        clause += ' NULLS ${nullsPosition.toUpperCase()}';
+        clause += ' NULLS $nullsPosition';
       }
 
       clauses.add(clause);
     }
 
     return clauses.join(', ');
+  }
+
+  /// Map a sort direction to its SQL keyword.
+  ///
+  /// Accepts `'asc'` / `'desc'` (any case) or an enum whose `name` is one of
+  /// those (the generated `SortOrder`). Anything else throws
+  /// [InvalidFieldValueException] instead of being written into the statement
+  /// or silently treated as ascending.
+  String _sortDirection(Object? value, String field) {
+    final raw = value is Enum ? value.name : value;
+    if (raw is String) {
+      switch (raw.toLowerCase()) {
+        case 'asc':
+          return 'ASC';
+        case 'desc':
+          return 'DESC';
+      }
+    }
+    throw InvalidFieldValueException(
+      'Invalid sort direction for "$field": expected "asc" or "desc".',
+      field: field,
+      value: value,
+      expectedType: 'asc | desc',
+    );
+  }
+
+  /// Direction keyword for one `orderBy` entry, in either the simple form
+  /// (`'desc'`) or the extended form (`{sort: 'desc', nulls: 'last'}`). The
+  /// extended form defaults to ascending when `sort` is left out.
+  String _entryDirection(Object? value, String field) {
+    if (value is Map) {
+      final sort = value['sort'];
+      return sort == null ? 'ASC' : _sortDirection(sort, field);
+    }
+    return _sortDirection(value, field);
+  }
+
+  /// Map a NULLS position to its SQL keyword (`FIRST` / `LAST`), or null when
+  /// none was requested. Anything else throws [InvalidFieldValueException].
+  String? _nullsPosition(Object? value, String field) {
+    if (value == null) return null;
+    final raw = value is Enum ? value.name : value;
+    if (raw is String) {
+      switch (raw.toLowerCase()) {
+        case 'first':
+          return 'FIRST';
+        case 'last':
+          return 'LAST';
+      }
+    }
+    throw InvalidFieldValueException(
+      'Invalid nulls position for "$field": expected "first" or "last".',
+      field: field,
+      value: value,
+      expectedType: 'first | last',
+    );
   }
 
   /// Check if the database provider supports NULLS FIRST/LAST ordering.
@@ -3121,10 +3231,7 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
     final result = <(String, bool)>[];
     void addMap(Map<String, dynamic> m) {
       for (final e in m.entries) {
-        final desc = e.value is Map
-            ? (e.value as Map)['sort'] == 'desc'
-            : e.value == 'desc';
-        result.add((e.key, desc));
+        result.add((e.key, _entryDirection(e.value, e.key) == 'DESC'));
       }
     }
 
