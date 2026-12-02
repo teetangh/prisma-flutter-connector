@@ -1,0 +1,126 @@
+name: v2 Runtime
+
+# Checks for packages/runtime (version 2 query runtime).
+#
+# - `runtime`: formatting, analyzer and unit tests. Needs no database.
+# - `postgres`: creates the tables of the synthetic fixture in PostgreSQL 17
+#   with the pinned Prisma CLI, then runs the integration suite against them.
+#   The suite also checks, through information_schema, that the implicit
+#   many-to-many join tables and their A/B columns are the ones the Dart
+#   resolver computed.
+#
+# No branch filter on pull_request: version 2 is delivered as stacked pull
+# requests whose base is not `main`.
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'packages/runtime/**'
+      - 'packages/schema/**'
+      - 'tool/db/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/v2-runtime.yml'
+  pull_request:
+    paths:
+      - 'packages/runtime/**'
+      - 'packages/schema/**'
+      - 'tool/db/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/v2-runtime.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v2-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Dart
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 'stable'
+
+      - name: Get dependencies
+        run: dart pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed packages/runtime
+
+      - name: Run analyzer
+        working-directory: packages/runtime
+        run: dart analyze --fatal-infos
+
+      - name: Run unit tests
+        working-directory: packages/runtime
+        run: dart test
+
+  postgres:
+    name: PostgreSQL 17 Integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pfc_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/pfc_test
+      PFC_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/pfc_test
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: tool/db/package-lock.json
+
+      - name: Setup Dart
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 'stable'
+
+      - name: Install the pinned Prisma CLI
+        working-directory: tool/db
+        run: npm ci
+
+      - name: Audit Node dependencies
+        working-directory: tool/db
+        run: npm audit --audit-level=high
+
+      - name: Create the fixture's tables with Prisma
+        working-directory: tool/db
+        run: npx prisma db push --config prisma.config.ts
+
+      - name: Show what Prisma created
+        run: |
+          docker exec "${{ job.services.postgres.id }}" \
+            psql -U postgres -d pfc_test -c '\dt' -c '\d "_UserFollows"' \
+            -c '\d "_ConsultantProfileToTag"'
+
+      - name: Get dependencies
+        run: dart pub get
+
+      - name: Run the integration suite
+        working-directory: packages/runtime
+        run: dart test test/integration --reporter expanded --concurrency 1

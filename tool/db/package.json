@@ -1,0 +1,19 @@
+{
+  "name": "pfc-db-tool",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Applies a Prisma schema to a test database with the Prisma CLI so the Dart runtime can be tested against tables Prisma created. Not shipped with any package.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "push": "prisma db push --config prisma.config.ts"
+  },
+  "dependencies": {
+    "prisma": "7.10.1"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  }
+}
