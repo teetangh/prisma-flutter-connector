@@ -1,0 +1,16 @@
+{
+  "name": "pfc-dmmf-tool",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Dumps Prisma's DMMF for a schema so the Dart resolver can be cross-checked against it. Not shipped with any package.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dump": "node dump.mjs"
+  },
+  "dependencies": {
+    "@prisma/get-dmmf": "7.10.1"
+  }
+}

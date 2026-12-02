@@ -41,3 +41,7 @@ prisma-submodule/
 # Git
 .git/
 .gitignore
+
+# Version 2 packages and tooling (separate packages, not part of 1.x)
+packages/
+tool/
