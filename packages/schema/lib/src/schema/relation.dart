@@ -157,6 +157,22 @@ final class Relation {
 
   /// For a many-to-many relation: the join-table column holding the id of
   /// the record that owns [field] on [model] (`A` or `B`).
+  ///
+  /// Prisma's rule, from prisma/prisma-engines at commit d1b3f377:
+  ///
+  /// - `psl/parser-database/src/relations.rs`, `ingest_relation`: side A is
+  ///   the field on the model whose name sorts first; "for self-relations
+  ///   ... model A and model B are the same. The lexicographical order is on
+  ///   field names", so side A is the field whose name sorts first.
+  /// - `query-compiler/query-builders/sql-query-builder/src/
+  ///   model_extensions/relation.rs`, `identifier_columns` / `join_columns`:
+  ///   for the field on side A, the record's own id is in column `A` and the
+  ///   related records' ids are in column `B`; the other way round for the
+  ///   field on side B.
+  ///
+  /// Example: `followedBy User[]` / `following User[]` on `User`. Side A is
+  /// `followedBy`. A row `(A: x, B: y)` means `x.followedBy` contains `y`
+  /// and `y.following` contains `x`: y follows x.
   String joinColumnFor(String model, String field) =>
       (a.model == model && a.field == field) ? 'A' : 'B';
 

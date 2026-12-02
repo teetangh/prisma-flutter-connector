@@ -741,6 +741,64 @@ void main() {
       expect([for (final u in followed.followedBy!) u.id], [ada.id]);
     });
 
+    test('self-relation: a raw join row lands on the side Prisma\'s rule gives',
+        () async {
+      // Prisma's rule (prisma/prisma-engines at commit d1b3f377):
+      //  - psl/parser-database/src/relations.rs, ingest_relation: for a
+      //    many-to-many self-relation, side A is the relation field whose
+      //    name sorts first. Here that is `followedBy` (< `following`).
+      //  - query-compiler/query-builders/sql-query-builder/src/
+      //    model_extensions/relation.rs, identifier_columns / join_columns:
+      //    for the field on side A, the record's own id is in column "A"
+      //    and the related ids are in column "B"; reversed for side B.
+      // So a row (A: x, B: y) means x.followedBy contains y and y.following
+      // contains x: y follows x.
+      //
+      // The row is written with the literal column names, not through the
+      // generated metadata, so this fails if the metadata has the sides the
+      // wrong way round. Cyd and Dee are used so the pair differs from the
+      // one written through the metadata in setUp.
+      final cyd = await createUser('Cyd');
+      final dee = await createUser('Dee');
+      await raw.execute(
+        'INSERT INTO "_UserFollows" ("A", "B") '
+        'VALUES (${literal(cyd.id)}, ${literal(dee.id)})',
+      );
+
+      const include = UserInclude(
+        following: UserInclude(),
+        followedBy: UserInclude(),
+      );
+      final a = await prisma.user.findUnique(
+        where: UserWhereUniqueInput(id: cyd.id),
+        include: include,
+      );
+      final b = await prisma.user.findUnique(
+        where: UserWhereUniqueInput(id: dee.id),
+        include: include,
+      );
+      // x = Cyd (column A), y = Dee (column B): Dee follows Cyd.
+      expect([for (final u in a!.followedBy!) u.id], [dee.id]);
+      expect(a.following, isEmpty);
+      expect([for (final u in b!.following!) u.id], [cyd.id]);
+      expect(b.followedBy, isEmpty);
+
+      // The relation filters use the same sides.
+      final followers = await prisma.user.findMany(
+        where: UserWhereInput(
+          following: UserListRelationFilter(
+            some: UserWhereInput(id: StringFilter(equals: cyd.id)),
+          ),
+        ),
+      );
+      expect([for (final u in followers) u.id], [dee.id]);
+
+      // The same row, read back through the metadata's columns.
+      final following = schemaMeta.model('User')!.relation('following')!;
+      expect(following.localJoinColumn, 'B');
+      expect(following.targetJoinColumn, 'A');
+    });
+
     test('nested include through a capitalised relation field', () async {
       final user = await prisma.user.findUnique(
         where: UserWhereUniqueInput(id: ada.id),
