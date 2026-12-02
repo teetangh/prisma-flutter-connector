@@ -11,6 +11,10 @@ import 'package:pfc_schema/src/schema/schema.dart';
 /// The normalised dump of [schema]: enums, models (and views) and composite
 /// types, each sorted by name, with fields in declaration order.
 ///
+/// DMMF describes the schema as the client sees it, so the dump leaves out
+/// what the client cannot use: models with `@@ignore`, fields with `@ignore`
+/// and `Unsupported(...)` fields.
+///
 /// The shape follows DMMF's conventions, which differ from the resolved
 /// model in a few places:
 /// - `primaryKey` is set only for a block-level `@@id([...])`; a field-level
@@ -18,9 +22,13 @@ import 'package:pfc_schema/src/schema/schema.dart';
 /// - `uniqueFields` lists block-level `@@unique([...])` only;
 /// - a field is `isUnique` when it alone is unique and is not the id;
 /// - list fields are always `isRequired`;
-/// - `cuid()` and `uuid()` carry their default version (1 and 4).
+/// - `cuid()` and `uuid()` carry their default version (1 and 4);
+/// - a `DateTime` literal default is written as a UTC instant.
 Map<String, Object?> normalizedDump(ResolvedSchema schema) {
-  final models = [...schema.models]..sort((a, b) => a.name.compareTo(b.name));
+  final models = [
+    for (final model in schema.models)
+      if (!model.isIgnored) model,
+  ]..sort((a, b) => a.name.compareTo(b.name));
   final enums = [...schema.enums]..sort((a, b) => a.name.compareTo(b.name));
   final types = [...schema.compositeTypes]
     ..sort((a, b) => a.name.compareTo(b.name));
@@ -46,11 +54,16 @@ Map<String, Object?> normalizedDump(ResolvedSchema schema) {
           'schema': null,
           'primaryKey': null,
           'uniqueFields': const <Object?>[],
-          'fields': [for (final field in type.fields) _field(field)],
+          'fields': _fields(type.fields),
         },
     ],
   };
 }
+
+List<Map<String, Object?>> _fields(List<Field> fields) => [
+      for (final field in fields)
+        if (!field.isIgnored && field is! UnsupportedField) _field(field),
+    ];
 
 Map<String, Object?> _model(Model model) {
   final primaryKey = model.primaryKey;
@@ -65,7 +78,7 @@ Map<String, Object?> _model(Model model) {
       for (final unique in model.uniques)
         if (!unique.isDefinedOnField) unique.fieldNames,
     ],
-    'fields': [for (final field in model.fields) _field(field)],
+    'fields': _fields(model.fields),
   };
 }
 
@@ -97,7 +110,10 @@ Map<String, Object?> _field(Field field) {
             'name': stored!.nativeType!.name,
             'args': stored.nativeType!.arguments,
           },
-    'default': _default(stored?.defaultValue),
+    'default': _default(
+      stored?.defaultValue,
+      isDateTime: field is ScalarField && field.type == ScalarType.dateTime,
+    ),
     'relationName': relation?.relationName,
     'relationFromFields': relation?.foreignKeyFields,
     'relationToFields': relation?.references,
@@ -106,16 +122,23 @@ Map<String, Object?> _field(Field field) {
   };
 }
 
-Map<String, Object?>? _default(DefaultValue? value) => switch (value) {
+Map<String, Object?>? _default(
+  DefaultValue? value, {
+  required bool isDateTime,
+}) =>
+    switch (value) {
       null => null,
       ListDefault(:final values) => {
-          'list': [for (final element in values) _scalarText(element)],
+          'list': [
+            for (final element in values)
+              _scalarText(element, isDateTime: isDateTime),
+          ],
         },
       FunctionDefault() => {
           'function': value.function.name,
           'args': _functionArguments(value),
         },
-      _ => {'value': _scalarText(value)},
+      _ => {'value': _scalarText(value, isDateTime: isDateTime)},
     };
 
 List<String> _functionArguments(FunctionDefault value) {
@@ -129,13 +152,27 @@ List<String> _functionArguments(FunctionDefault value) {
 
 /// The text of a literal default. Numbers are written the way JavaScript
 /// prints them, so `1.0` and `1` compare equal.
-String _scalarText(DefaultValue value) => switch (value) {
+String _scalarText(DefaultValue value, {required bool isDateTime}) =>
+    switch (value) {
+      StringDefault(:final value) when isDateTime => _instantText(value),
       StringDefault(:final value) => value,
       BooleanDefault(:final value) => '$value',
       EnumDefault(:final value) => value,
       NumberDefault(:final text) => _numberText(text),
       _ => '$value',
     };
+
+/// A timestamp literal as a UTC instant with millisecond precision, the
+/// form JavaScript's `Date.prototype.toISOString` gives.
+String _instantText(String text) {
+  final instant = DateTime.tryParse(text);
+  if (instant == null) return text;
+  final utc = instant.toUtc();
+  String pad(int value, [int width = 2]) => '$value'.padLeft(width, '0');
+  return '${pad(utc.year, 4)}-${pad(utc.month)}-${pad(utc.day)}'
+      'T${pad(utc.hour)}:${pad(utc.minute)}:${pad(utc.second)}'
+      '.${pad(utc.millisecond, 3)}Z';
+}
 
 String _numberText(String text) {
   final integer = BigInt.tryParse(text);

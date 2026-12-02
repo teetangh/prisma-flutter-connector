@@ -3,9 +3,9 @@ name: v2 Schema
 # Checks for packages/schema (version 2 schema front end).
 #
 # - `schema`: analyzer and unit tests. Needs no Node and no database.
-# - `dmmf-parity`: regenerates Prisma's DMMF dump of the synthetic fixture
-#   with the pinned Prisma version, fails if the committed dump is out of
-#   date, then compares the Dart resolver's output with it.
+# - `dmmf-parity`: regenerates Prisma's DMMF dumps of the fixtures with the
+#   pinned Prisma version, fails if a committed dump is out of date, then
+#   compares the Dart resolver's output with them.
 
 on:
   push:
@@ -81,14 +81,16 @@ jobs:
         working-directory: tool/dmmf
         run: npm audit --audit-level=high
 
-      - name: Regenerate the DMMF dump of the fixture
-        run: >
-          node tool/dmmf/dump.mjs
-          packages/schema/test/fixtures/synthetic
-          packages/schema/test/fixtures/synthetic.dmmf.json
+      - name: Regenerate the DMMF dumps of the fixtures
+        run: |
+          for fixture in synthetic extras; do
+            node tool/dmmf/dump.mjs \
+              "packages/schema/test/fixtures/$fixture" \
+              "packages/schema/test/fixtures/$fixture.dmmf.json"
+          done
 
-      - name: The committed dump must match what Prisma produces
-        run: git diff --exit-code -- packages/schema/test/fixtures/synthetic.dmmf.json
+      - name: The committed dumps must match what Prisma produces
+        run: git diff --exit-code -- packages/schema/test/fixtures
 
       - name: Get dependencies
         run: dart pub get

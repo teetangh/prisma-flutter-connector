@@ -1,0 +1,1078 @@
+{
+  "prismaVersion": "7.10.1",
+  "enums": [
+    {
+      "name": "Mood",
+      "dbName": null,
+      "values": [
+        {
+          "name": "HAPPY",
+          "dbName": "happy"
+        },
+        {
+          "name": "SAD",
+          "dbName": null
+        }
+      ]
+    }
+  ],
+  "models": [
+    {
+      "name": "CompoundNamed",
+      "dbName": null,
+      "schema": "audit",
+      "primaryKey": [
+        "tenant",
+        "code"
+      ],
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "tenant",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "code",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "label",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "Identifiers",
+      "dbName": null,
+      "schema": "public",
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "uuid4",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "uuid",
+            "args": [
+              "4"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "uuid7",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "uuid",
+            "args": [
+              "7"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "cuid1",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "cuid",
+            "args": [
+              "1"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "cuid2",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "cuid",
+            "args": [
+              "2"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "nano",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "nanoid",
+            "args": []
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "nano12",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "nanoid",
+            "args": [
+              "12"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "ulid",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "ulid",
+            "args": []
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "Keys",
+      "dbName": "keys",
+      "schema": "public",
+      "primaryKey": null,
+      "uniqueFields": [
+        [
+          "id"
+        ],
+        [
+          "solo"
+        ],
+        [
+          "a",
+          "b"
+        ],
+        [
+          "b",
+          "c"
+        ]
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "autoincrement",
+            "args": []
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "a",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "b",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "c",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "d",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "solo",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "Owner",
+      "dbName": null,
+      "schema": "public",
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "pets",
+          "dbName": null,
+          "kind": "object",
+          "type": "Pet",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "OwnerToPet",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "passport",
+          "dbName": null,
+          "kind": "object",
+          "type": "Passport",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "OwnerToPassport",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "OwnerSummary",
+      "dbName": null,
+      "schema": "public",
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "ownerId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "petCount",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "BigInt",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "Passport",
+      "dbName": null,
+      "schema": "audit",
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "ownerId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "owner",
+          "dbName": null,
+          "kind": "object",
+          "type": "Owner",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "OwnerToPassport",
+          "relationFromFields": [
+            "ownerId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": "Restrict",
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "Pet",
+      "dbName": null,
+      "schema": "public",
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "ownerId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "owner",
+          "dbName": null,
+          "kind": "object",
+          "type": "Owner",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "OwnerToPet",
+          "relationFromFields": [
+            "ownerId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": "SetNull",
+          "relationOnUpdate": "NoAction"
+        }
+      ]
+    },
+    {
+      "name": "Scalars",
+      "dbName": null,
+      "schema": "public",
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "BigInt",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "autoincrement",
+            "args": []
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "flag",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Boolean",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "true"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "small",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "SmallInt",
+            "args": []
+          },
+          "default": {
+            "value": "-1"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "big",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "BigInt",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "9007199254740993"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "ratio",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Float",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "1"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "price",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Decimal",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Decimal",
+            "args": [
+              "10",
+              "2"
+            ]
+          },
+          "default": {
+            "value": "0.1"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "money",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Decimal",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Money",
+            "args": []
+          },
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "note",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "it's \"quoted\""
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "uid",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Uuid",
+            "args": []
+          },
+          "default": {
+            "function": "dbgenerated",
+            "args": [
+              "gen_random_uuid()"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "doc",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Json",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "JsonB",
+            "args": []
+          },
+          "default": {
+            "value": "{\"a\": [1, 2]}"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "blob",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Bytes",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "ByteA",
+            "args": []
+          },
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "day",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "DateTime",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Date",
+            "args": []
+          },
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "at",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "DateTime",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Timestamp",
+            "args": [
+              "6"
+            ]
+          },
+          "default": {
+            "function": "now",
+            "args": []
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "until",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "DateTime",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "2030-01-01T00:00:00.000Z"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "ints",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "list": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "flags",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Boolean",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "moods",
+          "dbName": null,
+          "kind": "enum",
+          "type": "Mood",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "list": [
+              "HAPPY",
+              "SAD"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "mood",
+          "dbName": null,
+          "kind": "enum",
+          "type": "Mood",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "renamed",
+          "dbName": "old_name",
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "SingleBlockId",
+      "dbName": null,
+      "schema": "audit",
+      "primaryKey": [
+        "key"
+      ],
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "key",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    }
+  ],
+  "types": []
+}

@@ -50,14 +50,26 @@ function scalarText(value) {
   return String(value);
 }
 
+/**
+ * Literal defaults are compared as text. Prisma rewrites a DateTime literal
+ * into its own RFC 3339 form, so timestamps are compared as UTC instants.
+ */
+function literalText(field, value) {
+  if (field.type === 'DateTime' && typeof value === 'string') {
+    const instant = new Date(value);
+    if (!Number.isNaN(instant.getTime())) return instant.toISOString();
+  }
+  return scalarText(value);
+}
+
 function normalizeDefault(field) {
   if (!field.hasDefaultValue) return null;
   const value = field.default;
-  if (Array.isArray(value)) return { list: value.map(scalarText) };
+  if (Array.isArray(value)) return { list: value.map((v) => literalText(field, v)) };
   if (value !== null && typeof value === 'object') {
     return { function: value.name, args: (value.args ?? []).map(scalarText) };
   }
-  return { value: scalarText(value) };
+  return { value: literalText(field, value) };
 }
 
 function normalizeField(field) {

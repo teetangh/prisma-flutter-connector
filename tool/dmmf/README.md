@@ -16,9 +16,11 @@ it needs no database and no engine download.
 cd tool/dmmf
 npm ci
 
-# Refresh the committed dump of the synthetic fixture
-node dump.mjs ../../packages/schema/test/fixtures/synthetic \
-  ../../packages/schema/test/fixtures/synthetic.dmmf.json
+# Refresh the committed dumps of the fixtures
+for fixture in synthetic extras; do
+  node dump.mjs "../../packages/schema/test/fixtures/$fixture" \
+    "../../packages/schema/test/fixtures/$fixture.dmmf.json"
+done
 
 # Compare any other schema (file or directory); nothing is committed
 node dump.mjs /path/to/schema.prisma /tmp/dmmf.json
@@ -38,7 +40,11 @@ unique, `@updatedAt`, native type, default, relation name, foreign-key
 fields, referenced fields, `onDelete`, `onUpdate`. Per enum: name, database
 name, values and their database names.
 
+DMMF describes the schema as the client sees it: models with `@@ignore`,
+fields with `@ignore` and `Unsupported(...)` fields are absent from it, so
+they are left out of the comparison on both sides.
+
 Not compared, because DMMF does not carry it or carries it differently:
 implicit join table names and their `A`/`B` sides, relation kind as such,
-non-unique indexes, documentation comments, `@ignore`, and the contents of
-`datasource` and `generator` blocks.
+non-unique indexes, names of keys and constraints, documentation comments,
+and the contents of `datasource` and `generator` blocks.

@@ -4,9 +4,9 @@
 /// schema in a normalised JSON shape. `normalizedDump` produces the same
 /// shape from this package's resolved schema. The two must be equal.
 ///
-/// For the synthetic fixture, Prisma's dump is committed next to it as
-/// `test/fixtures/synthetic.dmmf.json`, so this test needs no Node. A CI job
-/// regenerates that file with the pinned Prisma version and fails if it
+/// For the fixtures, Prisma's dump is committed next to each one as
+/// `test/fixtures/<name>.dmmf.json`, so this test needs no Node. A CI job
+/// regenerates those files with the pinned Prisma version and fails if they
 /// changed.
 ///
 /// To compare any other schema (nothing is committed):
@@ -40,43 +40,91 @@ int _fieldCount(Map<String, Object?> dump) => [
     ].fold(0, (a, b) => a + b);
 
 void main() {
-  group('synthetic fixture', () {
-    late SchemaResult result;
-    late Map<String, Object?> prisma;
-    late Map<String, Object?> ours;
+  // Each fixture is a schema directory with Prisma's dump committed next to
+  // it as `<name>.dmmf.json`.
+  for (final fixture in const ['synthetic', 'extras']) {
+    group('$fixture fixture', () {
+      late SchemaResult result;
+      late Map<String, Object?> prisma;
+      late Map<String, Object?> ours;
+
+      setUpAll(() {
+        result = loadSchemaFromPath(fixturePath(fixture));
+        prisma = _readDump(fixturePath('$fixture.dmmf.json'));
+        ours = normalizedDump(result.schema);
+      });
+
+      test('resolves without diagnostics', () {
+        expect(
+          result.diagnostics.map((d) => d.toPrettyString()).toList(),
+          isEmpty,
+        );
+      });
+
+      test('the committed DMMF dump comes from the pinned Prisma line', () {
+        expect(prisma['prismaVersion'], startsWith('7.'));
+      });
+
+      test('has the same models, enums and field counts as Prisma', () {
+        expect(_count(prisma, 'models'), greaterThan(0));
+        expect(_count(ours, 'models'), _count(prisma, 'models'));
+        expect(_count(ours, 'enums'), _count(prisma, 'enums'));
+        expect(_count(ours, 'types'), _count(prisma, 'types'));
+        expect(_fieldCount(ours), _fieldCount(prisma));
+      });
+
+      test('matches Prisma field by field', () {
+        expect(diffNormalizedDumps(prisma, ours), isEmpty);
+      });
+
+      test('the dump survives a JSON round trip unchanged', () {
+        final roundTripped =
+            (jsonDecode(jsonEncode(ours)) as Map).cast<String, Object?>();
+        expect(diffNormalizedDumps(roundTripped, ours), isEmpty);
+      });
+    });
+  }
+
+  group('what the dump leaves out, as DMMF does', () {
+    late ResolvedSchema schema;
+    late Map<String, Object?> dump;
+
+    Map<String, Object?>? model(String name) {
+      for (final model
+          in (dump['models']! as List<Object?>).cast<Map<String, Object?>>()) {
+        if (model['name'] == name) return model;
+      }
+      return null;
+    }
+
+    List<String> fieldNames(String name) => [
+          for (final field in (model(name)!['fields']! as List<Object?>)
+              .cast<Map<String, Object?>>())
+            field['name']! as String,
+        ];
 
     setUpAll(() {
-      result = loadSyntheticFixture();
-      prisma = _readDump(fixturePath('synthetic.dmmf.json'));
-      ours = normalizedDump(result.schema);
+      schema = loadSchemaFromPath(fixturePath('extras')).schema;
+      dump = normalizedDump(schema);
     });
 
-    test('resolves without diagnostics', () {
-      expect(
-        result.diagnostics.map((d) => d.toPrettyString()).toList(),
-        isEmpty,
-      );
+    test('models with @@ignore', () {
+      expect(schema.model('Ignored')!.isIgnored, isTrue);
+      expect(model('Ignored'), isNull);
     });
 
-    test('the committed DMMF dump comes from the pinned Prisma line', () {
-      expect(prisma['prismaVersion'], startsWith('7.'));
+    test('fields with @ignore and Unsupported fields', () {
+      final scalars = schema.model('Scalars')!;
+      expect(scalars.field('legacy')!.isIgnored, isTrue);
+      expect(scalars.field('shape'), isA<UnsupportedField>());
+      expect(fieldNames('Scalars'), isNot(contains('legacy')));
+      expect(fieldNames('Scalars'), isNot(contains('shape')));
+      expect(fieldNames('Scalars'), contains('renamed'));
     });
 
-    test('has the same models, enums and field counts as Prisma', () {
-      expect(_count(ours, 'models'), _count(prisma, 'models'));
-      expect(_count(ours, 'enums'), _count(prisma, 'enums'));
-      expect(_count(ours, 'types'), _count(prisma, 'types'));
-      expect(_fieldCount(ours), _fieldCount(prisma));
-    });
-
-    test('matches Prisma field by field', () {
-      expect(diffNormalizedDumps(prisma, ours), isEmpty);
-    });
-
-    test('the dump survives a JSON round trip unchanged', () {
-      final roundTripped =
-          (jsonDecode(jsonEncode(ours)) as Map).cast<String, Object?>();
-      expect(diffNormalizedDumps(roundTripped, ours), isEmpty);
+    test('views are listed with the models', () {
+      expect(schema.model('OwnerSummary')!.isView, isTrue);
+      expect(model('OwnerSummary'), isNotNull);
     });
   });
 
