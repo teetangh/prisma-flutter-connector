@@ -1,5 +1,7 @@
 # Prisma Flutter Connector - Study Guide
 
+> **This page describes 1.x** (`prisma_flutter_connector` 1.0.0, the published package under `lib/`). Version 2 is a separate rebuild on open pull requests and is described in [../v2/README.md](../v2/README.md). MySQL and MongoDB appear on this page only as SQL-dialect examples or old plans: 1.x has adapters for PostgreSQL, Supabase and SQLite, and no MySQL or MongoDB adapter.
+
 A step-by-step learning path to understand the entire codebase from scratch.
 
 ---
@@ -430,7 +432,7 @@ class ParsedField {
 }
 ```
 
-### File: `lib/src/generator/model_generator.dart`
+### File: `lib/src/generator/cb_model_generator.dart`
 
 **What you'll learn:**
 - Generating Freezed classes from parsed models
@@ -452,7 +454,7 @@ class User with _$User {
 }
 ```
 
-### File: `lib/src/generator/delegate_generator.dart`
+### File: `lib/src/generator/cb_delegate_generator.dart`
 
 **What you'll learn:**
 - Generating CRUD operations for each model

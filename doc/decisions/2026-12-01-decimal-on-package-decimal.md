@@ -2,7 +2,7 @@
 
 ## Context
 
-- Prisma's `Decimal` maps to PostgreSQL `numeric`, which holds exact decimal values of arbitrary precision. The consumer stores money and exchange rates in such columns.
+- Prisma's `Decimal` maps to PostgreSQL `numeric`, which holds exact decimal values of arbitrary precision. Such columns are what schemas use for money and rates.
 - Dart has no decimal type in its SDK.
 - 1.x generates `Decimal` fields as `double` (`lib/src/generator/cb_model_generator.dart` on `main`), which cannot hold `numeric` values exactly.
 - `package:postgres` returns `numeric` as a `String` and accepts a `String` for a `numeric` parameter, so the driver itself loses nothing.

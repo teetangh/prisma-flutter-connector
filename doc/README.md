@@ -1,5 +1,7 @@
 # Prisma Flutter Connector
 
+> **This page describes 1.x** (`prisma_flutter_connector` 1.0.0, the published package under `lib/`). Version 2 is a separate rebuild on open pull requests and is described in [./v2/README.md](./v2/README.md).
+
 A type-safe Dart/Flutter ORM with direct database access, inspired by Prisma Client.
 
 ## Overview
@@ -56,6 +58,9 @@ model Post {
 dart run prisma_flutter_connector:generate \
   --schema path/to/schema.prisma \
   --output lib/generated/
+
+# The generated models are Freezed classes: a second step is required
+dart run build_runner build --delete-conflicting-outputs
 ```
 
 ### 4. Use the generated client
@@ -63,15 +68,9 @@ dart run prisma_flutter_connector:generate \
 ```dart
 import 'package:your_app/generated/prisma_client.dart';
 
-final prisma = PrismaClient(
-  adapter: PostgresAdapter(
-    host: 'localhost',
-    port: 5432,
-    database: 'mydb',
-    username: 'user',
-    password: 'pass',
-  ),
-);
+// `connection` is an open `package:postgres` connection;
+// `PostgresAdapter.pooled(pool)` takes a pool instead.
+final prisma = PrismaClient(adapter: PostgresAdapter(connection));
 
 // Find all users
 final users = await prisma.user.findMany();
@@ -113,7 +112,9 @@ final activeUsers = await prisma.user.findMany(
 - [Code Generation](./code-generation/) - Schema parsing and code generation
 - [Database Adapters](./database-adapters/) - PostgreSQL, Supabase, SQLite
 - [Query System](./query-system/) - SQL compilation and filters
-- [Roadmap](./roadmap.md) - Future plans
+- [Roadmap](./roadmap.md) - Historical (written for 0.1.0)
+- [Version 2](./v2/README.md) - The rebuild: what exists on which pull request, and what does not
+- [Decisions](./decisions/README.md) - Decision records
 
 ## Supported Operations
 
@@ -129,8 +130,9 @@ final activeUsers = await prisma.user.findMany(
 | delete | ✅ |
 | deleteMany | ✅ |
 | count | ✅ |
-| include (relations) | 🚧 Planned |
-| aggregate | 🚧 Planned |
+| upsert | ✅ |
+| include (relations) | ✅ |
+| aggregate, groupBy | ✅ |
 
 ## License
 

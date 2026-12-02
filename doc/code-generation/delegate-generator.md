@@ -1,10 +1,12 @@
 # Delegate Generator
 
+> **This page describes 1.x** (`prisma_flutter_connector` 1.0.0, the published package under `lib/`). Version 2 is a separate rebuild on open pull requests and is described in [../v2/README.md](../v2/README.md).
+
 Generates CRUD delegate classes for each model, providing the Prisma-like API.
 
 ## Location
 
-`lib/src/generator/delegate_generator.dart`
+`lib/src/generator/cb_delegate_generator.dart`
 
 ## Generated API
 

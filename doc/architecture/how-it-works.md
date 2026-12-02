@@ -1,5 +1,7 @@
 # Prisma Flutter Connector - How It Works
 
+> **This page describes 1.x** (`prisma_flutter_connector` 1.0.0, the published package under `lib/`). Version 2 is a separate rebuild on open pull requests and is described in [../v2/README.md](../v2/README.md). MySQL and MongoDB appear on this page only as SQL-dialect examples or old plans: 1.x has adapters for PostgreSQL, Supabase and SQLite, and no MySQL or MongoDB adapter.
+
 ## The Simple Answer
 
 **Prisma Flutter Connector does NOT use Prisma's TypeScript engine.** It only uses Prisma's `.prisma` schema file format as a source of truth to generate Dart code.

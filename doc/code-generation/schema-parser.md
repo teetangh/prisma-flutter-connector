@@ -1,5 +1,7 @@
 # Schema Parser
 
+> **This page describes 1.x** (`prisma_flutter_connector` 1.0.0, the published package under `lib/`). Version 2 is a separate rebuild on open pull requests and is described in [../v2/README.md](../v2/README.md). MySQL and MongoDB appear on this page only as SQL-dialect examples or old plans: 1.x has adapters for PostgreSQL, Supabase and SQLite, and no MySQL or MongoDB adapter.
+
 The `PrismaParser` class parses Prisma schema files (`.prisma`) into an AST that can be used for code generation.
 
 ## Location
@@ -83,7 +85,7 @@ The original names are preserved in `dbName` for database queries.
 - Enums
 - Field attributes: `@id`, `@unique`, `@default`, `@updatedAt`
 - Model attributes: `@@map`, `@@unique`, `@@index`
-- Datasource providers: PostgreSQL, MySQL, SQLite, MongoDB
+- Datasource providers recognised in the schema: PostgreSQL, MySQL, SQLite, MongoDB (adapters exist for PostgreSQL, Supabase and SQLite only)
 
 ## Example
 

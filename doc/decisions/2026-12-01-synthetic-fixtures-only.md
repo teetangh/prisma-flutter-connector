@@ -4,7 +4,7 @@
 
 - The bar for version 2 is that it works on a large real schema: the known consumer's had 179 models and 165 enums when read on 2026-12-01.
 - That schema belongs to another repository and describes a private product.
-- This repository's `doc/` directory is not excluded from the published package archive, and the repository may be made public.
+- This repository's `doc/` directory is not excluded from the published package archive (`.pubignore`), so anything written there can ship to pub.dev.
 - `.gitignore` on `main` already ignores `test/integration/complex/` with the comment that complex test schemas are not for a public repository.
 
 ## Decision

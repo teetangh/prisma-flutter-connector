@@ -6,6 +6,8 @@
 
 A type-safe, 100% pure-Dart Prisma ORM connector and AST code generator for Dart servers (Dart Frog, Shelf) and Flutter apps. Generate Freezed models, typed filters, model delegates, and `PrismaClient` directly from your `schema.prisma` — no GraphQL server required.
 
+> **Status (2026-12-02).** This README describes **1.x**, the published package (`1.0.0`), which is in maintenance. A fix release, 1.0.1, is open as pull request #80: until it is released, do not call `update` or `delete` with an empty unique `where`, which 1.0.0 compiles to a statement without `WHERE`. **Version 2** is a rebuild as three packages (schema front end, runtime, generator) on open pull requests; it is not published and not on `main`. See [`doc/v2/README.md`](doc/v2/README.md) for what exists and what does not, and [`doc/decisions/`](doc/decisions/README.md) for why.
+
 ## Features
 
 - **100% Pure Dart SDK** — Works in Dart CLI, Dart Frog, Shelf, and Flutter apps without a `dart:ui` or Flutter SDK dependency (`#41`, `#46`, `#62`)

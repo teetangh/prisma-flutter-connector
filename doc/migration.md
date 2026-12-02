@@ -1,5 +1,7 @@
 # Migration Guide: v0.1.0 → v0.2.0
 
+> **This page describes 1.x** (`prisma_flutter_connector` 1.0.0, the published package under `lib/`). Version 2 is a separate rebuild on open pull requests and is described in [./v2/README.md](./v2/README.md). This guide covers the move from 0.1.0 to 0.2.0 and is kept for history.
+
 ## Overview
 
 Version 0.2.0 introduces **full compile-time type safety** to the Prisma Flutter Connector. All CRUD operations now use typed inputs instead of `Map<String, dynamic>`, matching the Prisma TypeScript experience.
@@ -432,7 +434,7 @@ dart run build_runner build --delete-conflicting-outputs
 ## Help & Support
 
 - 📖 **Documentation:** See TYPE_SAFETY_ANALYSIS.md for detailed examples
-- 💡 **Examples:** Check `examples/supabase_example/type_safe_example.dart`
+- 💡 **Examples:** Check `example/supabase_example/type_safety_test.dart`
 - 🐛 **Issues:** https://github.com/anthropics/prisma-flutter-connector/issues
 
 ## Summary

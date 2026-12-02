@@ -43,12 +43,9 @@ Run the pure-Dart unit test suite directly:
 ```bash
 # Run unit tests
 dart test test/unit/
-
-# Or via Makefile:
-make test-unit
-make test-postgres
-make test-sqlite
 ```
+
+The root `Makefile` and the scripts under `scripts/` predate 1.0 (they call `flutter test` and name MySQL and MongoDB suites that do not exist); do not rely on them. See `test/README.md` for the integration suites, and `AGENTS.md` section 4 for the full list of checks.
 
 ### Using Test Scripts
 

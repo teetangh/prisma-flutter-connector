@@ -1,5 +1,7 @@
 # JSON Protocol
 
+> **This page describes 1.x** (`prisma_flutter_connector` 1.0.0, the published package under `lib/`). Version 2 is a separate rebuild on open pull requests and is described in [../v2/README.md](../v2/README.md).
+
 Prisma's query protocol used internally to represent queries.
 
 ## Location

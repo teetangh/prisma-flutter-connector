@@ -1,10 +1,12 @@
 # Filter Types
 
+> **This page describes 1.x** (`prisma_flutter_connector` 1.0.0, the published package under `lib/`). Version 2 is a separate rebuild on open pull requests and is described in [../v2/README.md](../v2/README.md).
+
 Type-safe filter classes for query conditions.
 
 ## Location
 
-`lib/src/generator/filter_types_generator.dart`
+`lib/src/generator/cb_filter_types_generator.dart`
 
 ## Overview
 

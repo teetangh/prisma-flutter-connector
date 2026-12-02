@@ -1,8 +1,12 @@
 # Roadmap
 
-Current status and future plans for the Prisma Flutter Connector.
+> **This page describes 1.x** (`prisma_flutter_connector` 1.0.0, the published package under `lib/`). Version 2 is a separate rebuild on open pull requests and is described in [./v2/README.md](./v2/README.md).
 
-## Current Status
+This roadmap was written for version 0.1.0 and is kept for history. It is not current: the package is at 1.0.0, MySQL and MongoDB adapters were never built, and the plan of record is the version 2 tracker, issue #81 (PostgreSQL only for 2.0; see [the decision](./decisions/2026-12-01-postgresql-only-for-2-0.md)).
+
+## Historical roadmap (written for 0.1.0)
+
+### Status at the time
 
 **Version:** 0.1.0
 **Maturity:** 60% toward production-ready

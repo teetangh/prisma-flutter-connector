@@ -1,5 +1,7 @@
 # Prisma Flutter Connector - Architecture Overview
 
+> **This page describes 1.x** (`prisma_flutter_connector` 1.0.0, the published package under `lib/`). Version 2 is a separate rebuild on open pull requests and is described in [../v2/README.md](../v2/README.md). MySQL and MongoDB appear on this page only as SQL-dialect examples or old plans: 1.x has adapters for PostgreSQL, Supabase and SQLite, and no MySQL or MongoDB adapter.
+
 ## Why Building an ORM is Hard
 
 Building an ORM/database connector is essentially building **4 compilers in one system**:
@@ -34,7 +36,7 @@ Building an ORM/database connector is essentially building **4 compilers in one 
 | **Type System Bridging** | Map database types ↔ Dart types (DateTime, enums, JSON, arrays) |
 | **Relation Handling** | JOINs, nested writes, eager loading, N+1 query prevention |
 | **Error Mapping** | Convert cryptic database errors to meaningful typed exceptions |
-| **Multi-DB Support** | PostgreSQL, MySQL, SQLite all have different SQL syntax |
+| **Multi-DB Support** | PostgreSQL and SQLite have different SQL syntax |
 
 ---
 
@@ -86,12 +88,6 @@ prisma-flutter-connector/
 │       │   │
 │       │   └── logging/               # OBSERVABILITY
 │       │       └── query_logger.dart  #   Query logging & metrics
-│       │
-│       ├── client/                    # CLIENT (legacy GraphQL)
-│       │   └── ...                    #   (Not used in direct DB mode)
-│       │
-│       └── exceptions/                # EXCEPTIONS (legacy)
-│           └── ...                    #   (Superseded by runtime/errors/)
 ```
 
 ---
