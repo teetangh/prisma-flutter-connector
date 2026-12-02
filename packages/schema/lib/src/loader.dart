@@ -60,7 +60,7 @@ SchemaResult loadSchema(Iterable<SchemaSource> sources) {
     asts.add(parsed.ast);
     diagnostics.addAll(parsed.diagnostics);
   }
-  final resolved = SchemaResolver.resolve(asts);
+  final resolved = SchemaResolver.resolve(asts, parseDiagnostics: diagnostics);
   diagnostics.addAll(resolved.diagnostics);
   return SchemaResult(
     asts: asts,

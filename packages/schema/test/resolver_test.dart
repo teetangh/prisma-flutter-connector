@@ -520,6 +520,15 @@ model Post {
       expect(diagnostic.span.display, 'schema.prisma:1:7');
     });
 
+    test('no follow-on error when the key field itself is broken', () {
+      // The only problem to fix is the one on the id line.
+      expect(codesOf('model M {\n  id\n}\n'), [DiagnosticCode.expectedType]);
+      expect(codesOf('model M {\n  id Itn @id\n}\n'),
+          [DiagnosticCode.unknownType]);
+      expect(codesOf('model M {\n  id Int @id(\n}\n'),
+          [DiagnosticCode.unclosedDelimiter]);
+    });
+
     test('a unique key over optional fields does not count', () {
       expect(
         codesOf('model M {\n  a Int? @unique\n}\n'),

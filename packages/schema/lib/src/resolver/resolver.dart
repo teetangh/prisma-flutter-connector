@@ -37,9 +37,12 @@ final class ResolveResult {
 /// need the whole picture (for example that every model can be addressed by
 /// some unique key).
 final class SchemaResolver {
-  SchemaResolver._(this._asts);
+  SchemaResolver._(this._asts, this._earlierDiagnostics);
 
   final List<SchemaAst> _asts;
+
+  /// Problems found before resolution (lexing and parsing).
+  final List<Diagnostic> _earlierDiagnostics;
   final DiagnosticSink _diagnostics = DiagnosticSink();
 
   /// Models, views, composite types and enums share one namespace.
@@ -56,8 +59,16 @@ final class SchemaResolver {
   static final RegExp _validName = RegExp(r'^[A-Za-z][A-Za-z0-9_]*$');
 
   /// Resolve the declarations of [asts] as one schema.
-  static ResolveResult resolve(List<SchemaAst> asts) =>
-      SchemaResolver._(asts)._run();
+  ///
+  /// [parseDiagnostics] are the problems found while parsing [asts]. They
+  /// are not repeated in the result; they are used to avoid follow-on
+  /// errors, such as "this model has no unique key" for a model whose key
+  /// field could not be parsed.
+  static ResolveResult resolve(
+    List<SchemaAst> asts, {
+    List<Diagnostic> parseDiagnostics = const [],
+  }) =>
+      SchemaResolver._(asts, parseDiagnostics)._run();
 
   ResolveResult _run() {
     _collectTypeNames();
@@ -1185,6 +1196,9 @@ final class SchemaResolver {
   void _checkUniqueCriteria(List<Model> models) {
     for (final model in models) {
       if (model.isView || model.isIgnored) continue;
+      // A model that already has an error in its body may be missing its
+      // key only because of that error.
+      if (_hasErrorInside(model.span)) continue;
       final usable = model.uniqueCriteria.any((criteria) => criteria.every(
             (name) => model.field(name.split('.').first)?.isRequired ?? false,
           ));
@@ -1197,6 +1211,16 @@ final class SchemaResolver {
         _nameSpan(model.span, model.name),
       );
     }
+  }
+
+  bool _hasErrorInside(SourceSpan span) {
+    bool inside(Diagnostic diagnostic) =>
+        diagnostic.isError &&
+        identical(diagnostic.span.file, span.file) &&
+        diagnostic.span.start >= span.start &&
+        diagnostic.span.start <= span.end;
+    return _earlierDiagnostics.any(inside) ||
+        _diagnostics.diagnostics.any(inside);
   }
 
   /// The span of [name] inside a declaration starting at [span] (the name
