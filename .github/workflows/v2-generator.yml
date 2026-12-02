@@ -1,0 +1,133 @@
+name: v2 Generator
+
+# Checks for packages/generator (version 2 client generator).
+#
+# - `generator`: formatting, analyzer (which covers the checked-in client
+#   generated from the synthetic fixture, under strict casts, strict
+#   inference and strict raw types) and unit tests, including the comparison
+#   of the generator's output with the checked-in client.
+# - `e2e`: creates the fixture's tables in PostgreSQL 17 with the pinned
+#   Prisma CLI, regenerates the client with the generator built from this
+#   commit, analyses it, and runs the end-to-end suite through it.
+#
+# No branch filter on pull_request: version 2 is delivered as stacked pull
+# requests whose base is not `main`.
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'packages/**'
+      - 'tool/db/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/v2-generator.yml'
+  pull_request:
+    paths:
+      - 'packages/**'
+      - 'tool/db/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/v2-generator.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v2-generator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generator:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Dart
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 'stable'
+
+      - name: Get dependencies
+        run: dart pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed packages/generator
+
+      - name: Run analyzer (generator and the checked-in generated client)
+        working-directory: packages/generator
+        run: dart analyze --fatal-infos
+
+      - name: Run unit tests
+        working-directory: packages/generator
+        run: dart test
+
+  e2e:
+    name: End to End (generated client, PostgreSQL 17)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pfc_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/pfc_test
+      PFC_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/pfc_test
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: tool/db/package-lock.json
+
+      - name: Setup Dart
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 'stable'
+
+      - name: Install the pinned Prisma CLI
+        working-directory: tool/db
+        run: npm ci
+
+      - name: Audit Node dependencies
+        working-directory: tool/db
+        run: npm audit --audit-level=high
+
+      - name: Create the fixture's tables with Prisma
+        working-directory: tool/db
+        run: npx prisma db push --config prisma.config.ts
+
+      - name: Get dependencies
+        run: dart pub get
+
+      - name: Generate the client from the fixture
+        working-directory: packages/generator
+        run: |
+          dart run bin/pfc_generate.dart \
+            --schema ../schema/test/fixtures/synthetic \
+            --output test/golden/synthetic
+
+      - name: Show any difference from the checked-in client
+        run: git diff --stat -- packages/generator/test/golden
+
+      - name: Analyze the generated client
+        working-directory: packages/generator
+        run: dart analyze --fatal-infos test/golden/synthetic
+
+      - name: Run the end-to-end suite through the generated client
+        working-directory: packages/generator
+        run: dart test test/e2e --reporter expanded --concurrency 1
