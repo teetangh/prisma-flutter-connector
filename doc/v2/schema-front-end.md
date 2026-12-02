@@ -26,7 +26,7 @@ flowchart LR
 - **Defaults as typed values:** literals, lists, enum values, and the functions `now`, `uuid`, `cuid`, `nanoid`, `ulid`, `autoincrement`, `sequence`, `dbgenerated`, `auto`.
 - **Relations, paired by `@relation` name:** one-to-one, one-to-many and implicit many-to-many; which side holds the foreign key; the key fields and references (composite keys included); referential actions; and for many-to-many the join table and its `A` / `B` sides.
 - **A schema in several files** (a directory of `.prisma` files is one schema).
-- **Diagnostics:** nothing is skipped silently and bad input never throws. Every problem has a stable code, a message and a `path:line:column` position. The parser recovers at the next line or block, so one mistake does not hide the others, and an error inside a model does not produce follow-on errors about that model.
+- **Diagnostics:** nothing is skipped silently and bad input never throws. Every problem has a stable code, a message and a `path:line:column` position. The parser recovers at the next line or block, so one mistake does not hide the others, and a model whose body already has an error is not also reported as having no unique key.
 - **A normalized dump** of the resolved schema in the same JSON shape that `tool/dmmf/dump.mjs` produces from Prisma's DMMF, and a function that diffs two dumps. This is what the parity check compares ([conformance.md](conformance.md)).
 
 Names are kept exactly as written. Renaming for Dart (a model called `Class`, a field called `class`) is the generator's job.
