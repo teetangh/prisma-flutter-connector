@@ -1,0 +1,15 @@
+// Synthetic fixture for pfc_schema.
+//
+// It is not a real application's schema. Each model exists to exercise one
+// construct the resolver has to get right; see README.md in this directory
+// for the list. The schema is split over several files on purpose: together
+// they form one schema, the way a Prisma schema folder does.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["relationJoins"]
+}
+
+datasource db {
+  provider = "postgresql"
+}

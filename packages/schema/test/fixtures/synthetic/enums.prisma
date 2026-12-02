@@ -1,0 +1,22 @@
+enum UserRole {
+  CONSULTEE
+  CONSULTANT
+  STAFF
+  ADMIN
+}
+
+/// Kept under its old name in the database.
+enum AppointmentStatus {
+  PENDING
+  APPROVED
+  /// Stored with a different label.
+  IN_PROGRESS @map("in-progress")
+  CANCELLED
+
+  @@map("RequestStatus")
+}
+
+enum Currency {
+  INR
+  USD
+}

@@ -1,0 +1,85 @@
+model ConsultantProfile {
+  id       String  @id @default(uuid())
+  userId   String  @unique
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  headline String?
+
+  // Unnamed implicit many-to-many: tables _ConsultantProfileToSubDomain and
+  // _ConsultantProfileToTag.
+  subDomains SubDomain[]
+  tags       Tag[]
+  classPlans ClassPlan[]
+}
+
+model SubDomain {
+  id                 String              @id @default(uuid())
+  name               String              @unique
+  consultantProfiles ConsultantProfile[]
+}
+
+model Tag {
+  id                 Int                 @id @default(autoincrement())
+  name               String              @unique
+  consultantProfiles ConsultantProfile[]
+}
+
+model Topic {
+  id   String @id @default(uuid())
+  name String
+
+  // Named implicit many-to-many: the table is _TopicToClassPlan, not the
+  // default _ClassPlanToTopic.
+  classPlans ClassPlan[] @relation("TopicToClassPlan")
+}
+
+model ClassPlan {
+  id                  String            @id @default(uuid())
+  title               String
+  consultantProfileId String
+  consultantProfile   ConsultantProfile @relation(fields: [consultantProfileId], references: [id])
+  priceExclusive      BigInt            @default(0)
+  topics              Topic[]           @relation("TopicToClassPlan")
+  classes             Class[]
+}
+
+/// A model whose name is a reserved word in Dart.
+model Class {
+  id          String            @id @default(uuid())
+  classPlanId String
+  classPlan   ClassPlan         @relation(fields: [classPlanId], references: [id], onDelete: Restrict)
+  status      AppointmentStatus @default(PENDING)
+  startsAt    DateTime          @db.Timestamptz
+
+  // One-to-many self-relation.
+  sharedRecordingsFromId String?
+  sharedRecordingsFrom   Class?  @relation("ClassSharedRecordings", fields: [sharedRecordingsFromId], references: [id], onDelete: SetNull)
+  sharedRecordingsTo     Class[] @relation("ClassSharedRecordings")
+
+  materials    PlanMaterial[]
+  appointments Appointment[]
+
+  @@unique([id, classPlanId])
+  @@index([classPlanId])
+}
+
+model PlanMaterial {
+  id          String  @id @default(dbgenerated("(gen_random_uuid())::text"))
+  classId     String?
+  classPlanId String?
+  // A field named after a Dart reserved word, with a composite foreign key.
+  class       Class?  @relation(fields: [classId, classPlanId], references: [id, classPlanId], onDelete: Cascade)
+  title       String
+  content     Bytes?
+  metadata    Json    @default("{}")
+
+  @@index([classId, classPlanId])
+}
+
+model Appointment {
+  id       String            @id @default(cuid())
+  classId  String?
+  class    Class?            @relation(fields: [classId], references: [id])
+  status   AppointmentStatus @default(PENDING) @map("requestStatus")
+  notes    Json?
+  payments Payment[]
+}

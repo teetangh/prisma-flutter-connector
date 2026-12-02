@@ -1,0 +1,46 @@
+/// A person who can sign in.
+model User {
+  id            String     @id @default(cuid())
+  name          String
+  email         String     @unique
+  emailVerified Boolean    @default(false)
+  bio           String?    @db.VarChar(160) // short tagline
+  about         String?    @db.Text
+  dateOfBirth   DateTime?  @db.Date
+  role          UserRole   @default(CONSULTEE)
+  roles         UserRole[] @default([CONSULTEE])
+  interests     String[]   @default([])
+  loginCount    Int        @default(0) @db.SmallInt
+  createdAt     DateTime   @default(now()) @db.Timestamptz
+  updatedAt     DateTime   @updatedAt @db.Timestamptz(3)
+
+  // Many-to-many self-relation: side A is the field whose name sorts first.
+  following  User[] @relation("UserFollows")
+  followedBy User[] @relation("UserFollows")
+
+  // A relation field written in PascalCase.
+  Payment  Payment[]
+  sessions Session[]
+  profile  ConsultantProfile?
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @db.Timestamptz
+  ipAddress String?
+
+  @@index([userId, expiresAt(sort: Desc)])
+  @@map("sessions")
+}
+
+/// Natural key: the primary key has no default and comes from the caller.
+model EmailSuppression {
+  email     String   @id
+  reason    String?
+  createdAt DateTime @default(now())
+}

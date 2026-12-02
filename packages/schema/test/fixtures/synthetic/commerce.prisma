@@ -1,0 +1,79 @@
+model Organization {
+  id              String               @id @default(cuid())
+  name            String
+  taxInfo         OrganizationTaxInfo?
+  contracts       Contract[]
+  invoiceCounters OrgInvoiceCounter[]
+
+  @@map("organizations")
+}
+
+/// Foreign key used as the primary key.
+model OrganizationTaxInfo {
+  organizationId String       @id
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  gstin          String?
+}
+
+/// Compound primary key.
+model OrgInvoiceCounter {
+  organizationId String
+  fiscalYear     Int
+  next           Int          @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@id([organizationId, fiscalYear])
+  @@map("org_invoice_counters")
+}
+
+model SupportCaseCounter {
+  year Int @id
+  next Int @default(1)
+
+  @@map("support_case_counters")
+}
+
+// Contract and RateCard are linked by two independent relations. Each list
+// is the "many" side of its own one-to-many relation; neither is part of a
+// many-to-many relation.
+model Contract {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  rateCardId     String?
+  rateCard       RateCard?    @relation("ContractRateCard", fields: [rateCardId], references: [id])
+  ownedRateCards RateCard[]   @relation("RateCardOwnerContract")
+}
+
+model RateCard {
+  id              String     @id @default(uuid())
+  ownerContractId String?
+  ownerContract   Contract?  @relation("RateCardOwnerContract", fields: [ownerContractId], references: [id], onDelete: Restrict)
+  contracts       Contract[] @relation("ContractRateCard")
+  fxRate          Decimal?   @db.Decimal(18, 6)
+}
+
+model Payment {
+  id                     String       @id @default(uuid())
+  userId                 String
+  user                   User         @relation(fields: [userId], references: [id])
+  appointmentId          String?
+  appointment            Appointment? @relation(fields: [appointmentId], references: [id], onUpdate: Cascade, onDelete: SetNull)
+  amountPaise            BigInt
+  currency               Currency     @default(INR)
+  exchangeRateAtCheckout Decimal?     @db.Decimal(18, 6)
+
+  // One-to-many self-relation.
+  parentPaymentId String?
+  parentPayment   Payment?  @relation("OverageSideCharge", fields: [parentPaymentId], references: [id])
+  childPayments   Payment[] @relation("OverageSideCharge")
+
+  // One-to-one self-relation.
+  refundOfId String?  @unique
+  refundOf   Payment? @relation("PaymentRefund", fields: [refundOfId], references: [id])
+  refund     Payment? @relation("PaymentRefund")
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([userId, createdAt(sort: Desc)])
+}
