@@ -1200,26 +1200,43 @@ void main() {
       ));
       expect(sessions, hasLength(2));
 
-      final children = await engine.findMany(const FindManyQuery(
-        'Payment',
-        where: RelationWhere('parentPayment', RelationQuantifier.isMatch),
-      ));
-      expect(column(children, 'id'), [sideCharge['id']]);
-
+      // Without a filter, "is" means there is no related record and
+      // "isNot" means there is one (Prisma's `is: null` / `isNot: null`).
       final roots = await engine.findMany(const FindManyQuery(
         'Payment',
-        where: RelationWhere('parentPayment', RelationQuantifier.isNotMatch),
+        where: RelationWhere('parentPayment', RelationQuantifier.isMatch),
       ));
       expect(
         column(roots, 'id'),
         unorderedEquals([payment['id'], refund['id']]),
       );
 
+      final children = await engine.findMany(const FindManyQuery(
+        'Payment',
+        where: RelationWhere('parentPayment', RelationQuantifier.isNotMatch),
+      ));
+      expect(column(children, 'id'), [sideCharge['id']]);
+
+      final bigParent = await engine.findMany(FindManyQuery(
+        'Payment',
+        where: RelationWhere(
+          'parentPayment',
+          RelationQuantifier.isMatch,
+          FieldWhere('amountPaise', Equals(BigInt.from(1000))),
+        ),
+      ));
+      expect(column(bigParent, 'id'), [sideCharge['id']]);
+
       final withInfo = await engine.findMany(const FindManyQuery(
+        'Organization',
+        where: RelationWhere('taxInfo', RelationQuantifier.isNotMatch),
+      ));
+      expect(column(withInfo, 'name'), ['Acme']);
+      final withoutInfo = await engine.findMany(const FindManyQuery(
         'Organization',
         where: RelationWhere('taxInfo', RelationQuantifier.isMatch),
       ));
-      expect(column(withInfo, 'name'), ['Acme']);
+      expect(column(withoutInfo, 'name'), ['Globex']);
 
       final tagged = await engine.findMany(const FindManyQuery(
         'ConsultantProfile',
@@ -1349,7 +1366,12 @@ void main() {
           engine.transaction((tx) async {
             await tx.create(CreateQuery('User', data: userData(name)));
             await Future<void>.delayed(const Duration(milliseconds: 30));
-            expect(await tx.count(const CountQuery('User')), 1);
+            // Its own write is visible inside, whatever the others did.
+            final own = await tx.findUnique(FindUniqueQuery(
+              'User',
+              where: UniqueWhere({'email': userData(name)['email']}),
+            ));
+            expect(own, isNotNull);
           }),
       ]);
       expect(await engine.count(const CountQuery('User')), 3);
