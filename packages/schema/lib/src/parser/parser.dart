@@ -55,10 +55,19 @@ final class Parser {
   /// Documentation lines seen since the last declaration or blank line.
   final List<String> _pendingDocs = [];
 
+  /// Token index the parser went back to after reporting a `(` or `[` that
+  /// is never closed, so that an enclosing list does not report it again.
+  int? _unclosedAt;
+
   /// Parse the text of [file].
   static ParseResult parse(SourceFile file) {
     final diagnostics = DiagnosticSink();
-    final tokens = Lexer.tokenize(file, diagnostics);
+    // Block comments carry no meaning and may appear between any two
+    // tokens, so they are dropped before parsing.
+    final tokens = [
+      for (final token in Lexer.tokenize(file, diagnostics))
+        if (token.type != TokenType.blockComment) token,
+    ];
     final parser = Parser._(file, tokens, diagnostics);
     final ast = parser._parseSchema();
     return ParseResult(ast: ast, diagnostics: diagnostics.diagnostics);
@@ -597,6 +606,7 @@ final class Parser {
         _recoverInDelimiter(TokenType.rightParen, stopAtComma: true);
       }
 
+      final resume = _index;
       _skipInlineTrivia();
       if (_check(TokenType.comma)) {
         _advance();
@@ -605,20 +615,41 @@ final class Parser {
       if (_check(TokenType.rightParen)) {
         return (arguments: arguments, end: _advance().span);
       }
-      if (!wasInvalid) {
-        _error(
-          DiagnosticCode.unexpectedToken,
-          'Expected "," or ")" in the argument list but found '
-          '${_peek.description}.',
-          _peek.span,
-        );
-        _recoverInDelimiter(TokenType.rightParen);
-        if (_check(TokenType.rightParen)) {
-          return (arguments: arguments, end: _advance().span);
-        }
-      }
+      if (!wasInvalid) _reportMissingClose(open, resume, ')');
       return (arguments: arguments, end: _previous.span);
     }
+  }
+
+  /// Called when neither a separator nor the closing delimiter follows an
+  /// element. If the line ended first, the delimiter opened by [open] was
+  /// never closed: report that and go back to the end of the line, so the
+  /// declarations below are still parsed. Otherwise report the unexpected
+  /// token and skip to the closing delimiter on this line.
+  void _reportMissingClose(Token open, int resume, String close) {
+    final crossedLine = _index != resume;
+    if (_unclosedAt == resume) {
+      _index = resume;
+      return;
+    }
+    if (crossedLine || _isAtEnd || _check(TokenType.rightBrace)) {
+      _error(
+        DiagnosticCode.unclosedDelimiter,
+        'This "${open.lexeme}" is never closed. Add "$close".',
+        open.span,
+      );
+      _index = resume;
+      _unclosedAt = resume;
+      return;
+    }
+    _error(
+      DiagnosticCode.unexpectedToken,
+      'Expected "," or "$close" but found ${_peek.description}.',
+      _peek.span,
+    );
+    final closeType =
+        close == ')' ? TokenType.rightParen : TokenType.rightBracket;
+    _recoverInDelimiter(closeType);
+    if (_check(closeType)) _advance();
   }
 
   Argument _parseArgument() {
@@ -693,12 +724,14 @@ final class Parser {
       }
 
       final element = _parseExpression();
-      if (element is InvalidExpression) {
+      final wasInvalid = element is InvalidExpression;
+      if (wasInvalid) {
         _recoverInDelimiter(TokenType.rightBracket, stopAtComma: true);
       } else {
         elements.add(element);
       }
 
+      final resume = _index;
       _skipInlineTrivia();
       if (_check(TokenType.comma)) {
         _advance();
@@ -708,18 +741,7 @@ final class Parser {
         return ArrayExpression(
             elements: elements, span: open.span.to(_advance().span));
       }
-      if (element is! InvalidExpression) {
-        _error(
-          DiagnosticCode.unexpectedToken,
-          'Expected "," or "]" in the list but found ${_peek.description}.',
-          _peek.span,
-        );
-        _recoverInDelimiter(TokenType.rightBracket);
-      }
-      if (_check(TokenType.rightBracket)) {
-        return ArrayExpression(
-            elements: elements, span: open.span.to(_advance().span));
-      }
+      if (!wasInvalid) _reportMissingClose(open, resume, ']');
       return ArrayExpression(
           elements: elements, span: open.span.to(_previous.span));
     }
