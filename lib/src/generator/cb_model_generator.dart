@@ -43,7 +43,10 @@ class CbModelGenerator {
       ..comments.add(
         // @JsonKey on freezed constructor params (@map columns, relation
         // fields) is a valid pattern that trips this lint; suppress file-wide.
-        'ignore_for_file: invalid_annotation_target',
+        _hasDisambiguatedWriteType(model)
+            // A disambiguated write-input name contains an underscore.
+            ? 'ignore_for_file: invalid_annotation_target, camel_case_types'
+            : 'ignore_for_file: invalid_annotation_target',
       )
       ..directives.addAll(directives)
       ..body.addAll([
@@ -720,8 +723,45 @@ class CbModelGenerator {
 
   // === Nested relation write inputs (create/connect/disconnect) ===
 
-  String _relationWriteTypeName(PrismaModel model, PrismaField f) =>
+  static String _plainWriteTypeName(PrismaModel model, PrismaField f) =>
       '${model.name}${f.name[0].toUpperCase()}${f.name.substring(1)}WriteInput';
+
+  /// Plain write-input names that more than one relation would produce.
+  ///
+  /// The plain name joins the model name and the field name, so two relations
+  /// can spell the same class: `Organization.invoiceReceipts` and
+  /// `OrganizationInvoice.receipts` are both
+  /// `OrganizationInvoiceReceiptsWriteInput`. Two classes with one name make
+  /// the generated barrel fail to compile.
+  late final Set<String> _ambiguousWriteTypeNames = () {
+    final seen = <String>{};
+    final ambiguous = <String>{};
+    for (final model in schema.models) {
+      for (final f in model.fields.where((f) => f.isRelation)) {
+        final name = _plainWriteTypeName(model, f);
+        if (!seen.add(name)) ambiguous.add(name);
+      }
+    }
+    return ambiguous;
+  }();
+
+  /// The nested-write input class for a relation: `<Model><Field>WriteInput`.
+  ///
+  /// When that name is ambiguous (see [_ambiguousWriteTypeNames]) every
+  /// relation that shares it gets `<Model>_<Field>WriteInput` instead. The
+  /// underscore marks where the model name ends, which is what the plain name
+  /// loses. Names that are not ambiguous never change.
+  String _relationWriteTypeName(PrismaModel model, PrismaField f) {
+    final plain = _plainWriteTypeName(model, f);
+    if (!_ambiguousWriteTypeNames.contains(plain)) return plain;
+    return '${model.name}_${f.name[0].toUpperCase()}${f.name.substring(1)}'
+        'WriteInput';
+  }
+
+  /// Whether [model] has a relation whose write-input name was disambiguated.
+  bool _hasDisambiguatedWriteType(PrismaModel model) =>
+      model.fields.where((f) => f.isRelation).any((f) =>
+          _ambiguousWriteTypeNames.contains(_plainWriteTypeName(model, f)));
 
   /// Append one optional nested-write param per relation to a Create/Update
   /// input's param list, typed to the relation's `${...}WriteInput` class.

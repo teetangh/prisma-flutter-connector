@@ -84,6 +84,19 @@ after upgrading (`dart run prisma_flutter_connector:generate ...`, then
 - New rows get cuid-shaped ids for `@default(cuid())` columns. Existing rows
   are not touched.
 
+### Fixed: two relations could generate the same nested-write class
+
+- The nested-write input for a relation is named `<Model><Field>WriteInput`.
+  Two relations can spell the same name: `Organization.invoiceReceipts` and
+  `OrganizationInvoice.receipts` both produced
+  `OrganizationInvoiceReceiptsWriteInput`, so the generated `index.dart`
+  exported one name from two files and did not compile.
+- When a name is ambiguous, every relation that shares it now gets
+  `<Model>_<Field>WriteInput` (`Organization_InvoiceReceiptsWriteInput`,
+  `OrganizationInvoice_ReceiptsWriteInput`). Names that are not ambiguous are
+  unchanged. A generated file that contains such a name ignores
+  `camel_case_types`.
+
 ## [1.0.0] - 2026-10-02
 
 The **pure-Dart v1.0** release — decouples `prisma_flutter_connector` from the
