@@ -127,3 +127,6 @@ test/integration/complex/
 pubspec.lock
 tmp/.env
 tmp/
+
+# Node tooling (tool/dmmf): dependencies are installed outside the repo or in CI
+node_modules/

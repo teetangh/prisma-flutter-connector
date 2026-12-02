@@ -111,8 +111,9 @@ final class DefaultResolver {
             ScalarType.dateTime ||
             ScalarType.json ||
             ScalarType.bytes:
-        if (value is StringLiteral)
+        if (value is StringLiteral) {
           return StringDefault(value.value, value.span);
+        }
       case ScalarType.boolean:
         if (value is BooleanLiteral) {
           return BooleanDefault(value.value, value.span);
@@ -122,11 +123,13 @@ final class DefaultResolver {
           return NumberDefault(value.text, value.span);
         }
       case ScalarType.float:
-        if (value is NumericLiteral)
+        if (value is NumericLiteral) {
           return NumberDefault(value.text, value.span);
+        }
       case ScalarType.decimal:
-        if (value is NumericLiteral)
+        if (value is NumericLiteral) {
           return NumberDefault(value.text, value.span);
+        }
         if (value is StringLiteral && num.tryParse(value.value) != null) {
           return NumberDefault(value.value, value.span);
         }

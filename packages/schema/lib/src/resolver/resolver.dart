@@ -8,7 +8,6 @@ import 'package:pfc_schema/src/resolver/defaults.dart';
 import 'package:pfc_schema/src/resolver/drafts.dart';
 import 'package:pfc_schema/src/resolver/native_types.dart';
 import 'package:pfc_schema/src/resolver/relations.dart';
-import 'package:pfc_schema/src/schema/defaults.dart';
 import 'package:pfc_schema/src/schema/field.dart';
 import 'package:pfc_schema/src/schema/model.dart';
 import 'package:pfc_schema/src/schema/native_type.dart';
