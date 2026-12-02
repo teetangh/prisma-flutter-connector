@@ -147,7 +147,7 @@ final class EmailSuppressionWhereInput {
   final EmailSuppressionWhereInput? NOT;
 
   /// The runtime filter, or null when nothing is set.
-  rt.Where? toWhere() => rt.allOf([
+  rt.Where? toWhere() => rt.allConditions([
         email?.toWhere('email'),
         reason?.toWhere('reason'),
         createdAt?.toWhere('createdAt'),

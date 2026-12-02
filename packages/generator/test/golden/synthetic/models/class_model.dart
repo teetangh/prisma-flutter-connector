@@ -291,7 +291,7 @@ final class ClassModelWhereInput {
   final ClassModelWhereInput? NOT;
 
   /// The runtime filter, or null when nothing is set.
-  rt.Where? toWhere() => rt.allOf([
+  rt.Where? toWhere() => rt.allConditions([
         id?.toWhere('id'),
         classPlanId?.toWhere('classPlanId'),
         status?.toWhere('status'),

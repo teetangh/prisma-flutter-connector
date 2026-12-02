@@ -432,7 +432,7 @@ final class UserWhereInput {
   final UserWhereInput? NOT;
 
   /// The runtime filter, or null when nothing is set.
-  rt.Where? toWhere() => rt.allOf([
+  rt.Where? toWhere() => rt.allConditions([
         id?.toWhere('id'),
         name?.toWhere('name'),
         email?.toWhere('email'),

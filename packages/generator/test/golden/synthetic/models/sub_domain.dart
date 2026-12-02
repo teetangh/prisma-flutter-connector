@@ -151,7 +151,7 @@ final class SubDomainWhereInput {
   final SubDomainWhereInput? NOT;
 
   /// The runtime filter, or null when nothing is set.
-  rt.Where? toWhere() => rt.allOf([
+  rt.Where? toWhere() => rt.allConditions([
         id?.toWhere('id'),
         name?.toWhere('name'),
         ...?consultantProfiles?.toWheres('consultantProfiles'),

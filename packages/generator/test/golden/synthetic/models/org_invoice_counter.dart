@@ -168,7 +168,7 @@ final class OrgInvoiceCounterWhereInput {
   final OrgInvoiceCounterWhereInput? NOT;
 
   /// The runtime filter, or null when nothing is set.
-  rt.Where? toWhere() => rt.allOf([
+  rt.Where? toWhere() => rt.allConditions([
         organizationId?.toWhere('organizationId'),
         fiscalYear?.toWhere('fiscalYear'),
         next?.toWhere('next'),

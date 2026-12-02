@@ -200,7 +200,7 @@ final class SessionWhereInput {
   final SessionWhereInput? NOT;
 
   /// The runtime filter, or null when nothing is set.
-  rt.Where? toWhere() => rt.allOf([
+  rt.Where? toWhere() => rt.allConditions([
         id?.toWhere('id'),
         token?.toWhere('token'),
         userId?.toWhere('userId'),

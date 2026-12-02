@@ -547,7 +547,8 @@ final class _Generator {
     out
       ..writeln('  };')
       ..writeln()
-      ..writeln('  /// A copy with the given fields replaced. Passing null for a '
+      ..writeln(
+          '  /// A copy with the given fields replaced. Passing null for a '
           'nullable\n  /// field sets it to null.')
       ..writeln('  ${n}CopyWith get copyWith => _${n}CopyWith(this);')
       ..writeln()
@@ -751,7 +752,7 @@ final class _Generator {
       ..writeln('  final ${n}WhereInput? NOT;')
       ..writeln()
       ..writeln('  /// The runtime filter, or null when nothing is set.')
-      ..writeln('  rt.Where? toWhere() => rt.allOf([');
+      ..writeln('  rt.Where? toWhere() => rt.allConditions([');
     for (final c in filterable) {
       out.writeln('${c.member}?.toWhere(${dartString(c.meta.name)}),');
     }

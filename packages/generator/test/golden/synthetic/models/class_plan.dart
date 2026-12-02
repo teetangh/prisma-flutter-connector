@@ -228,7 +228,7 @@ final class ClassPlanWhereInput {
   final ClassPlanWhereInput? NOT;
 
   /// The runtime filter, or null when nothing is set.
-  rt.Where? toWhere() => rt.allOf([
+  rt.Where? toWhere() => rt.allConditions([
         id?.toWhere('id'),
         title?.toWhere('title'),
         consultantProfileId?.toWhere('consultantProfileId'),

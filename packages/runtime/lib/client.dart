@@ -11,8 +11,6 @@ import 'dart:typed_data';
 import 'package:decimal/decimal.dart';
 import 'package:pfc_runtime/src/errors/exceptions.dart';
 import 'package:pfc_runtime/src/query/query.dart';
-import 'package:pfc_runtime/src/sql/ast.dart'
-    show ComparisonOp, LikeMode, SortDirection;
 
 /// Implemented by every generated enum.
 abstract interface class SchemaEnum {
@@ -73,7 +71,7 @@ abstract base class ValueFilter<T extends Object> extends ScalarFilter {
   List<Where> extra(String field) => const [];
 
   @override
-  Where? toWhere(String field) => allOf([
+  Where? toWhere(String field) => allConditions([
         if (equals case final value?) FieldWhere(field, Equals(encode(value))),
         if (not case final value?) FieldWhere(field, NotEquals(encode(value))),
         if (in_ case final values?)
@@ -159,7 +157,7 @@ final class StringFilter extends ComparableFilter<String> {
           field,
           StringMatch(like, text, caseInsensitive: insensitive),
         );
-    return allOf([
+    return allConditions([
       if (equals case final value?)
         insensitive
             ? match(LikeMode.exact, value)
@@ -283,7 +281,7 @@ final class EnumFilter<T extends SchemaEnum> extends ValueFilter<T> {
 
 /// All of [conditions] that are set: null when none is, the condition itself
 /// when there is one, otherwise their conjunction.
-Where? allOf(List<Where?> conditions) {
+Where? allConditions(List<Where?> conditions) {
   final set = conditions.nonNulls.toList();
   return switch (set.length) {
     0 => null,

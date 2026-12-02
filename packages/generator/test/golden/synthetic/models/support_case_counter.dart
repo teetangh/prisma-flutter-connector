@@ -126,7 +126,7 @@ final class SupportCaseCounterWhereInput {
   final SupportCaseCounterWhereInput? NOT;
 
   /// The runtime filter, or null when nothing is set.
-  rt.Where? toWhere() => rt.allOf([
+  rt.Where? toWhere() => rt.allConditions([
         year?.toWhere('year'),
         next?.toWhere('next'),
         if (AND case final all?)

@@ -227,7 +227,7 @@ final class ConsultantProfileWhereInput {
   final ConsultantProfileWhereInput? NOT;
 
   /// The runtime filter, or null when nothing is set.
-  rt.Where? toWhere() => rt.allOf([
+  rt.Where? toWhere() => rt.allConditions([
         id?.toWhere('id'),
         userId?.toWhere('userId'),
         headline?.toWhere('headline'),

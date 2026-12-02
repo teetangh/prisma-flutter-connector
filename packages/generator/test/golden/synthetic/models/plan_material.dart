@@ -219,7 +219,7 @@ final class PlanMaterialWhereInput {
   final PlanMaterialWhereInput? NOT;
 
   /// The runtime filter, or null when nothing is set.
-  rt.Where? toWhere() => rt.allOf([
+  rt.Where? toWhere() => rt.allConditions([
         id?.toWhere('id'),
         classId?.toWhere('classId'),
         classPlanId?.toWhere('classPlanId'),
