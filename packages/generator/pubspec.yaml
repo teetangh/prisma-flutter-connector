@@ -1,0 +1,27 @@
+name: pfc_generator
+description: >-
+  Code generator for version 2: reads a Prisma schema and writes a typed Dart
+  client (models, inputs, delegates, client, const metadata) on top of
+  pfc_runtime. One pass; the output needs no Freezed and no build_runner.
+version: 2.0.0-dev.1
+publish_to: none
+repository: https://github.com/teetangh/prisma-flutter-connector
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+executables:
+  pfc_generate:
+
+dependencies:
+  path: ^1.9.0
+  pfc_runtime: ^2.0.0-dev.1
+  pfc_schema: ^2.0.0-dev.1
+
+dev_dependencies:
+  decimal: ^3.0.0
+  lints: ^5.0.0
+  postgres: ^3.5.9
+  test: ^1.25.0
