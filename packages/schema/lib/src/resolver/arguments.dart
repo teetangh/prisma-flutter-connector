@@ -43,6 +43,8 @@ final class ArgumentReader {
           'Argument "${name.name}" is given more than once in $owner.',
           name.span,
         );
+        // Already reported: keep it out of the "unknown argument" check.
+        _consumed.add(argument);
       } else {
         seen[name.name] = argument;
       }
