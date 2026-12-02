@@ -17,6 +17,7 @@ library;
 
 export 'src/ast/ast.dart';
 export 'src/diagnostics/diagnostic.dart';
+export 'src/dump/normalized_dump.dart';
 export 'src/lexer/lexer.dart';
 export 'src/lexer/token.dart';
 export 'src/loader.dart';

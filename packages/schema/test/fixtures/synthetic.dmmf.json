@@ -1,0 +1,2482 @@
+{
+  "prismaVersion": "7.10.1",
+  "enums": [
+    {
+      "name": "AppointmentStatus",
+      "dbName": "RequestStatus",
+      "values": [
+        {
+          "name": "PENDING",
+          "dbName": null
+        },
+        {
+          "name": "APPROVED",
+          "dbName": null
+        },
+        {
+          "name": "IN_PROGRESS",
+          "dbName": "in-progress"
+        },
+        {
+          "name": "CANCELLED",
+          "dbName": null
+        }
+      ]
+    },
+    {
+      "name": "Currency",
+      "dbName": null,
+      "values": [
+        {
+          "name": "INR",
+          "dbName": null
+        },
+        {
+          "name": "USD",
+          "dbName": null
+        }
+      ]
+    },
+    {
+      "name": "UserRole",
+      "dbName": null,
+      "values": [
+        {
+          "name": "CONSULTEE",
+          "dbName": null
+        },
+        {
+          "name": "CONSULTANT",
+          "dbName": null
+        },
+        {
+          "name": "STAFF",
+          "dbName": null
+        },
+        {
+          "name": "ADMIN",
+          "dbName": null
+        }
+      ]
+    }
+  ],
+  "models": [
+    {
+      "name": "Appointment",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "cuid",
+            "args": [
+              "1"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "classId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "class",
+          "dbName": null,
+          "kind": "object",
+          "type": "Class",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "AppointmentToClass",
+          "relationFromFields": [
+            "classId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "status",
+          "dbName": "requestStatus",
+          "kind": "enum",
+          "type": "AppointmentStatus",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "PENDING"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "notes",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Json",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "payments",
+          "dbName": null,
+          "kind": "object",
+          "type": "Payment",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "AppointmentToPayment",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "Class",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [
+        [
+          "id",
+          "classPlanId"
+        ]
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "uuid",
+            "args": [
+              "4"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "classPlanId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "classPlan",
+          "dbName": null,
+          "kind": "object",
+          "type": "ClassPlan",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ClassToClassPlan",
+          "relationFromFields": [
+            "classPlanId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": "Restrict",
+          "relationOnUpdate": null
+        },
+        {
+          "name": "status",
+          "dbName": null,
+          "kind": "enum",
+          "type": "AppointmentStatus",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "PENDING"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "startsAt",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "DateTime",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Timestamptz",
+            "args": []
+          },
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "sharedRecordingsFromId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "sharedRecordingsFrom",
+          "dbName": null,
+          "kind": "object",
+          "type": "Class",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ClassSharedRecordings",
+          "relationFromFields": [
+            "sharedRecordingsFromId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": "SetNull",
+          "relationOnUpdate": null
+        },
+        {
+          "name": "sharedRecordingsTo",
+          "dbName": null,
+          "kind": "object",
+          "type": "Class",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ClassSharedRecordings",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "materials",
+          "dbName": null,
+          "kind": "object",
+          "type": "PlanMaterial",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ClassToPlanMaterial",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "appointments",
+          "dbName": null,
+          "kind": "object",
+          "type": "Appointment",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "AppointmentToClass",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "ClassPlan",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "uuid",
+            "args": [
+              "4"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "title",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "consultantProfileId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "consultantProfile",
+          "dbName": null,
+          "kind": "object",
+          "type": "ConsultantProfile",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ClassPlanToConsultantProfile",
+          "relationFromFields": [
+            "consultantProfileId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "priceExclusive",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "BigInt",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "0"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "topics",
+          "dbName": null,
+          "kind": "object",
+          "type": "Topic",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "TopicToClassPlan",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "classes",
+          "dbName": null,
+          "kind": "object",
+          "type": "Class",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ClassToClassPlan",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "ConsultantProfile",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "uuid",
+            "args": [
+              "4"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "userId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "user",
+          "dbName": null,
+          "kind": "object",
+          "type": "User",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ConsultantProfileToUser",
+          "relationFromFields": [
+            "userId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": "Cascade",
+          "relationOnUpdate": null
+        },
+        {
+          "name": "headline",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "subDomains",
+          "dbName": null,
+          "kind": "object",
+          "type": "SubDomain",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ConsultantProfileToSubDomain",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "tags",
+          "dbName": null,
+          "kind": "object",
+          "type": "Tag",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ConsultantProfileToTag",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "classPlans",
+          "dbName": null,
+          "kind": "object",
+          "type": "ClassPlan",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ClassPlanToConsultantProfile",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "Contract",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "uuid",
+            "args": [
+              "4"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "organizationId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "organization",
+          "dbName": null,
+          "kind": "object",
+          "type": "Organization",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ContractToOrganization",
+          "relationFromFields": [
+            "organizationId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "rateCardId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "rateCard",
+          "dbName": null,
+          "kind": "object",
+          "type": "RateCard",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ContractRateCard",
+          "relationFromFields": [
+            "rateCardId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "ownedRateCards",
+          "dbName": null,
+          "kind": "object",
+          "type": "RateCard",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "RateCardOwnerContract",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "EmailSuppression",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "email",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "reason",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "createdAt",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "DateTime",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "now",
+            "args": []
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "OrgInvoiceCounter",
+      "dbName": "org_invoice_counters",
+      "schema": null,
+      "primaryKey": [
+        "organizationId",
+        "fiscalYear"
+      ],
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "organizationId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "fiscalYear",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "next",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "1"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "organization",
+          "dbName": null,
+          "kind": "object",
+          "type": "Organization",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "OrgInvoiceCounterToOrganization",
+          "relationFromFields": [
+            "organizationId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "Organization",
+      "dbName": "organizations",
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "cuid",
+            "args": [
+              "1"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "name",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "taxInfo",
+          "dbName": null,
+          "kind": "object",
+          "type": "OrganizationTaxInfo",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "OrganizationToOrganizationTaxInfo",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "contracts",
+          "dbName": null,
+          "kind": "object",
+          "type": "Contract",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ContractToOrganization",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "invoiceCounters",
+          "dbName": null,
+          "kind": "object",
+          "type": "OrgInvoiceCounter",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "OrgInvoiceCounterToOrganization",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "OrganizationTaxInfo",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "organizationId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "organization",
+          "dbName": null,
+          "kind": "object",
+          "type": "Organization",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "OrganizationToOrganizationTaxInfo",
+          "relationFromFields": [
+            "organizationId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": "Cascade",
+          "relationOnUpdate": null
+        },
+        {
+          "name": "gstin",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "Payment",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "uuid",
+            "args": [
+              "4"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "userId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "user",
+          "dbName": null,
+          "kind": "object",
+          "type": "User",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "PaymentToUser",
+          "relationFromFields": [
+            "userId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "appointmentId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "appointment",
+          "dbName": null,
+          "kind": "object",
+          "type": "Appointment",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "AppointmentToPayment",
+          "relationFromFields": [
+            "appointmentId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": "SetNull",
+          "relationOnUpdate": "Cascade"
+        },
+        {
+          "name": "amountPaise",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "BigInt",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "currency",
+          "dbName": null,
+          "kind": "enum",
+          "type": "Currency",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "INR"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "exchangeRateAtCheckout",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Decimal",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Decimal",
+            "args": [
+              "18",
+              "6"
+            ]
+          },
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "parentPaymentId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "parentPayment",
+          "dbName": null,
+          "kind": "object",
+          "type": "Payment",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "OverageSideCharge",
+          "relationFromFields": [
+            "parentPaymentId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "childPayments",
+          "dbName": null,
+          "kind": "object",
+          "type": "Payment",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "OverageSideCharge",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "refundOfId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "refundOf",
+          "dbName": null,
+          "kind": "object",
+          "type": "Payment",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "PaymentRefund",
+          "relationFromFields": [
+            "refundOfId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "refund",
+          "dbName": null,
+          "kind": "object",
+          "type": "Payment",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "PaymentRefund",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "createdAt",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "DateTime",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Timestamptz",
+            "args": []
+          },
+          "default": {
+            "function": "now",
+            "args": []
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "PlanMaterial",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "dbgenerated",
+            "args": [
+              "(gen_random_uuid())::text"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "classId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "classPlanId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "class",
+          "dbName": null,
+          "kind": "object",
+          "type": "Class",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ClassToPlanMaterial",
+          "relationFromFields": [
+            "classId",
+            "classPlanId"
+          ],
+          "relationToFields": [
+            "id",
+            "classPlanId"
+          ],
+          "relationOnDelete": "Cascade",
+          "relationOnUpdate": null
+        },
+        {
+          "name": "title",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "content",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Bytes",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "metadata",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Json",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "{}"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "RateCard",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "uuid",
+            "args": [
+              "4"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "ownerContractId",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "ownerContract",
+          "dbName": null,
+          "kind": "object",
+          "type": "Contract",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "RateCardOwnerContract",
+          "relationFromFields": [
+            "ownerContractId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": "Restrict",
+          "relationOnUpdate": null
+        },
+        {
+          "name": "contracts",
+          "dbName": null,
+          "kind": "object",
+          "type": "Contract",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ContractRateCard",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "fxRate",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Decimal",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Decimal",
+            "args": [
+              "18",
+              "6"
+            ]
+          },
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "Session",
+      "dbName": "sessions",
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "uuid",
+            "args": [
+              "4"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "token",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "userId",
+          "dbName": "user_id",
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "user",
+          "dbName": null,
+          "kind": "object",
+          "type": "User",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "SessionToUser",
+          "relationFromFields": [
+            "userId"
+          ],
+          "relationToFields": [
+            "id"
+          ],
+          "relationOnDelete": "Cascade",
+          "relationOnUpdate": null
+        },
+        {
+          "name": "expiresAt",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "DateTime",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Timestamptz",
+            "args": []
+          },
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "ipAddress",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "SubDomain",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "uuid",
+            "args": [
+              "4"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "name",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "consultantProfiles",
+          "dbName": null,
+          "kind": "object",
+          "type": "ConsultantProfile",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ConsultantProfileToSubDomain",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "SupportCaseCounter",
+      "dbName": "support_case_counters",
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "year",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "next",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "1"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "Tag",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "autoincrement",
+            "args": []
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "name",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "consultantProfiles",
+          "dbName": null,
+          "kind": "object",
+          "type": "ConsultantProfile",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ConsultantProfileToTag",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "Topic",
+      "dbName": null,
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "uuid",
+            "args": [
+              "4"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "name",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "classPlans",
+          "dbName": null,
+          "kind": "object",
+          "type": "ClassPlan",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "TopicToClassPlan",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    },
+    {
+      "name": "User",
+      "dbName": "users",
+      "schema": null,
+      "primaryKey": null,
+      "uniqueFields": [],
+      "fields": [
+        {
+          "name": "id",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": true,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "function": "cuid",
+            "args": [
+              "1"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "name",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "email",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": true,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "emailVerified",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Boolean",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "false"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "bio",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "VarChar",
+            "args": [
+              "160"
+            ]
+          },
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "about",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Text",
+            "args": []
+          },
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "dateOfBirth",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "DateTime",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Date",
+            "args": []
+          },
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "role",
+          "dbName": null,
+          "kind": "enum",
+          "type": "UserRole",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "value": "CONSULTEE"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "roles",
+          "dbName": null,
+          "kind": "enum",
+          "type": "UserRole",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "list": [
+              "CONSULTEE"
+            ]
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "interests",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "String",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": {
+            "list": []
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "loginCount",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "Int",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "SmallInt",
+            "args": []
+          },
+          "default": {
+            "value": "0"
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "createdAt",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "DateTime",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": {
+            "name": "Timestamptz",
+            "args": []
+          },
+          "default": {
+            "function": "now",
+            "args": []
+          },
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "updatedAt",
+          "dbName": null,
+          "kind": "scalar",
+          "type": "DateTime",
+          "isList": false,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": true,
+          "nativeType": {
+            "name": "Timestamptz",
+            "args": [
+              "3"
+            ]
+          },
+          "default": null,
+          "relationName": null,
+          "relationFromFields": null,
+          "relationToFields": null,
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "following",
+          "dbName": null,
+          "kind": "object",
+          "type": "User",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "UserFollows",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "followedBy",
+          "dbName": null,
+          "kind": "object",
+          "type": "User",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "UserFollows",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "Payment",
+          "dbName": null,
+          "kind": "object",
+          "type": "Payment",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "PaymentToUser",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "sessions",
+          "dbName": null,
+          "kind": "object",
+          "type": "Session",
+          "isList": true,
+          "isRequired": true,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "SessionToUser",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        },
+        {
+          "name": "profile",
+          "dbName": null,
+          "kind": "object",
+          "type": "ConsultantProfile",
+          "isList": false,
+          "isRequired": false,
+          "isId": false,
+          "isUnique": false,
+          "isUpdatedAt": false,
+          "nativeType": null,
+          "default": null,
+          "relationName": "ConsultantProfileToUser",
+          "relationFromFields": [],
+          "relationToFields": [],
+          "relationOnDelete": null,
+          "relationOnUpdate": null
+        }
+      ]
+    }
+  ],
+  "types": []
+}
