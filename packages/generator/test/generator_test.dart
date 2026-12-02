@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:pfc_generator/pfc_generator.dart';
 import 'package:pfc_runtime/pfc_runtime.dart';
-import 'package:pfc_runtime/schema_bridge.dart';
 import 'package:pfc_schema/io.dart' as schema_io;
 import 'package:pfc_schema/pfc_schema.dart' as schema;
 import 'package:test/test.dart';
@@ -86,6 +85,26 @@ void main() {
           reason: '${entry.key} differs from the checked-in file',
         );
       }
+    });
+
+    test('the runtime tests\' copy of the metadata is up to date', () {
+      // packages/runtime must not depend on the schema parser or on this
+      // package, so its tests use a copy of the generated metadata.dart.
+      final copy = File(p.join(
+        packageRoot,
+        '..',
+        'runtime',
+        'test',
+        'support',
+        'fixture_metadata.dart',
+      ));
+      expect(
+        normalize(copy.readAsStringSync()),
+        normalize(client.files['metadata.dart']!),
+        reason: 'refresh with: cp packages/generator/test/golden/synthetic/'
+            'metadata.dart packages/runtime/test/support/'
+            'fixture_metadata.dart',
+      );
     });
 
     test('reports what it renamed', () {

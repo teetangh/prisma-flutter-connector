@@ -14,10 +14,8 @@ resolution: workspace
 
 dependencies:
   decimal: ^3.0.0
-  pfc_schema: ^2.0.0-dev.1
   postgres: ^3.5.9
 
 dev_dependencies:
   lints: ^5.0.0
-  path: ^1.9.0
   test: ^1.25.0

@@ -15,19 +15,24 @@ query tree --QueryPlanner--> SQL tree --SqlDialect--> SQL text + typed parameter
 rows by field name <--ValueCodec-- raw rows <--SqlDriverAdapter (PostgreSQL)
 ```
 
-Generated clients (`packages/generator`, a later change) put a typed API on
-top of this. The runtime itself is usable directly:
+Generated clients (`packages/generator`) put a typed API on top of this and
+carry the schema metadata as a constant (`schemaMeta` in the generated
+`metadata.dart`). The runtime does not depend on the schema parser: a server
+ships `pfc_runtime` and its generated client, not `pfc_schema`. The runtime
+itself is usable directly with that constant:
 
 ```dart
 import 'package:pfc_runtime/pfc_runtime.dart';
 import 'package:pfc_runtime/postgres.dart';
-import 'package:pfc_runtime/schema_bridge.dart';
-import 'package:pfc_schema/io.dart';
 import 'package:postgres/postgres.dart' as pg;
 
-final schema = buildSchemaMeta(loadSchemaFromPath('prisma/schema').schema);
+import 'generated/metadata.dart'; // const schemaMeta
+
 final pool = pg.Pool<Object?>.withEndpoints([endpoint]);
-final engine = QueryEngine(schema: schema, adapter: PostgresAdapter.pool(pool));
+final engine = QueryEngine(
+  schema: schemaMeta,
+  adapter: PostgresAdapter.pool(pool),
+);
 
 final users = await engine.findMany(const FindManyQuery(
   'User',
@@ -97,7 +102,7 @@ A Dart `null` for a `Json?` column is SQL `NULL`.
 `package:decimal` was chosen for `Decimal` because Dart has no decimal type
 and the alternatives lose information: `double` cannot hold `numeric` values
 exactly and a `String` gives no arithmetic. It has no verified publisher on
-pub.dev; it is the only dependency besides `package:postgres` and `pfc_schema`.
+pub.dev; it is the only dependency besides `package:postgres`.
 
 ## Client-side defaults
 

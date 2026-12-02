@@ -706,12 +706,19 @@ void main() {
 
   test('two engines with different schemas do not interfere', () async {
     // 1.x kept metadata in one process-wide registry.
-    final other = metaOf('''
-model User {
-  key  Int    @id
-  nick String
-}
-''');
+    // model User { key Int @id
+    //              nick String }
+    const other = SchemaMeta(models: [
+      ModelMeta(
+        name: 'User',
+        table: 'User',
+        columns: [
+          ColumnMeta(name: 'key', column: 'key', kind: ScalarKind.int),
+          ColumnMeta(name: 'nick', column: 'nick', kind: ScalarKind.string),
+        ],
+        primaryKey: ['key'],
+      ),
+    ]);
     final (a, adapterA) = fixtureEngine();
     final (b, adapterB) = fixtureEngine(meta: other);
     adapterA.answer([userRow('u1')]);

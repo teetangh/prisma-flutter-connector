@@ -1,43 +1,18 @@
-import 'dart:io';
-
-import 'package:path/path.dart' as p;
 import 'package:pfc_runtime/pfc_runtime.dart';
-import 'package:pfc_runtime/schema_bridge.dart';
-import 'package:pfc_schema/io.dart';
-import 'package:pfc_schema/pfc_schema.dart' as schema;
 
-/// Directory of the schema package's synthetic fixture, whether tests are
-/// started from packages/runtime or from the workspace root.
-String syntheticFixturePath() {
-  for (final base in [
-    '../schema/test/fixtures/synthetic',
-    'packages/schema/test/fixtures/synthetic',
-  ]) {
-    final candidate = p.normalize(p.join(Directory.current.path, base));
-    if (Directory(candidate).existsSync()) return candidate;
-  }
-  throw StateError(
-    'Cannot find the synthetic fixture from ${Directory.current.path}.',
-  );
-}
+import 'fixture_metadata.dart' as fixture;
 
-/// Runtime metadata of the synthetic fixture.
-final SchemaMeta fixtureMeta = () {
-  final result = loadSchemaFromPath(syntheticFixturePath());
-  if (result.hasErrors) {
-    throw StateError('Fixture has errors: ${result.errors.join('\n')}');
-  }
-  return buildSchemaMeta(result.schema);
-}();
-
-/// Runtime metadata for a schema held in a string.
-SchemaMeta metaOf(String text) {
-  final result = schema.loadSchemaString(text);
-  if (result.hasErrors) {
-    throw StateError('Schema has errors: ${result.errors.join('\n')}');
-  }
-  return buildSchemaMeta(result.schema);
-}
+/// Runtime metadata of the synthetic fixture
+/// (packages/schema/test/fixtures/synthetic).
+///
+/// `fixture_metadata.dart` is the `metadata.dart` the generator writes for
+/// that fixture, copied here so the runtime's tests need neither the schema
+/// parser nor the generator. A test in packages/generator fails when the copy
+/// is out of date; refresh it with
+///
+///   cp packages/generator/test/golden/synthetic/metadata.dart \
+///      packages/runtime/test/support/fixture_metadata.dart
+const SchemaMeta fixtureMeta = fixture.schemaMeta;
 
 const dialect = PostgresDialect();
 

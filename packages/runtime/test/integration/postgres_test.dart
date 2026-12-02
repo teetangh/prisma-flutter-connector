@@ -46,7 +46,7 @@ void main() {
         : null,
   );
 
-  final meta = fixtureMeta;
+  const meta = fixtureMeta;
   late pg.Connection raw;
   late pg.Pool<Object?> pool;
   late QueryEngine engine;

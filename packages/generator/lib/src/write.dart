@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:pfc_generator/src/generator.dart';
-import 'package:pfc_runtime/schema_bridge.dart';
+import 'package:pfc_generator/src/schema_bridge.dart';
 import 'package:pfc_schema/io.dart';
 
 /// Load the schema at [schemaPath] (a `.prisma` file or a directory of

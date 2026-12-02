@@ -870,12 +870,29 @@ void main() {
     });
 
     test('a row made only of defaults', () {
-      final meta = metaOf('''
-model Counter {
-  id Int @id @default(autoincrement())
-  n  Int @default(0)
-}
-''');
+      // model Counter { id Int @id @default(autoincrement())
+      //                 n  Int @default(0) }
+      const meta = SchemaMeta(models: [
+        ModelMeta(
+          name: 'Counter',
+          table: 'Counter',
+          columns: [
+            ColumnMeta(
+              name: 'id',
+              column: 'id',
+              kind: ScalarKind.int,
+              hasDatabaseDefault: true,
+            ),
+            ColumnMeta(
+              name: 'n',
+              column: 'n',
+              kind: ScalarKind.int,
+              hasDatabaseDefault: true,
+            ),
+          ],
+          primaryKey: ['id'],
+        ),
+      ]);
       final insert = fixturePlanner(meta: meta)
           .create(const CreateQuery('Counter', data: {}))
           .statement;
@@ -884,12 +901,31 @@ model Counter {
     });
 
     test('client-side defaults this runtime cannot make must be supplied', () {
-      final meta = metaOf('''
-model Thing {
-  id  String @id @default(uuid(7))
-  ref String @default(nanoid())
-}
-''');
+      // model Thing { id  String @id @default(uuid(7))
+      //               ref String @default(nanoid()) }
+      // (uuid(7) and nanoid() are what the generator marks `unsupported`;
+      // packages/generator/test/schema_bridge_test.dart covers that mapping.)
+      const meta = SchemaMeta(models: [
+        ModelMeta(
+          name: 'Thing',
+          table: 'Thing',
+          columns: [
+            ColumnMeta(
+              name: 'id',
+              column: 'id',
+              kind: ScalarKind.string,
+              generated: GeneratedValue.unsupported,
+            ),
+            ColumnMeta(
+              name: 'ref',
+              column: 'ref',
+              kind: ScalarKind.string,
+              generated: GeneratedValue.unsupported,
+            ),
+          ],
+          primaryKey: ['id'],
+        ),
+      ]);
       final planner = fixturePlanner(meta: meta);
       expect(
         () => planner.create(const CreateQuery('Thing', data: {})),

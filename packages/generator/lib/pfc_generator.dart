@@ -10,4 +10,5 @@ library;
 
 export 'src/generator.dart'
     show GeneratedClient, GeneratorException, generateClient;
+export 'src/schema_bridge.dart' show buildSchemaMeta;
 export 'src/write.dart' show generateFromPath, writeClient;

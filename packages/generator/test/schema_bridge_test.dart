@@ -1,10 +1,39 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:pfc_generator/pfc_generator.dart';
 import 'package:pfc_runtime/pfc_runtime.dart';
+import 'package:pfc_schema/io.dart';
+import 'package:pfc_schema/pfc_schema.dart' as schema;
 import 'package:test/test.dart';
 
-import 'support/harness.dart';
+/// The synthetic fixture of packages/schema, whether tests start in the
+/// package or at the workspace root.
+String syntheticFixturePath() {
+  for (final base in [
+    '../schema/test/fixtures/synthetic',
+    'packages/schema/test/fixtures/synthetic',
+  ]) {
+    final candidate = p.normalize(p.join(Directory.current.path, base));
+    if (Directory(candidate).existsSync()) return candidate;
+  }
+  throw StateError(
+    'Cannot find the synthetic fixture from ${Directory.current.path}.',
+  );
+}
+
+SchemaMeta metaOf(String text) {
+  final result = schema.loadSchemaString(text);
+  if (result.hasErrors) {
+    throw StateError('Schema has errors: ${result.errors.join('\n')}');
+  }
+  return buildSchemaMeta(result.schema);
+}
 
 void main() {
-  final meta = fixtureMeta;
+  final meta = buildSchemaMeta(
+    loadSchemaFromPath(syntheticFixturePath()).schema,
+  );
   ModelMeta model(String name) => meta.model(name)!;
 
   group('models', () {

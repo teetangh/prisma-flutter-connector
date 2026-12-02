@@ -1,11 +1,11 @@
 /// Builds runtime metadata from a resolved schema.
 ///
-/// The code generator uses this to emit the `const` metadata a generated
-/// client carries; tests and tools use it to drive the runtime straight from
-/// `.prisma` files.
+/// The generator emits the result as the `const` metadata a generated client
+/// carries. It lives here, not in `pfc_runtime`, so that the runtime (and a
+/// server using it) does not depend on the schema parser.
 library;
 
-import 'package:pfc_runtime/src/metadata/metadata.dart';
+import 'package:pfc_runtime/pfc_runtime.dart';
 import 'package:pfc_schema/pfc_schema.dart';
 
 /// The runtime metadata for [schema].
