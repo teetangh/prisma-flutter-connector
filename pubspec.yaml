@@ -50,3 +50,4 @@ executables:
 # part of the published 1.x package (see .pubignore).
 workspace:
   - packages/schema
+  - packages/runtime

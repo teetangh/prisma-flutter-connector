@@ -1,0 +1,23 @@
+name: pfc_runtime
+description: >-
+  Query runtime for version 2: a query tree planned into a SQL tree, rendered
+  by a dialect, with values encoded and decoded from the schema's types. Ships
+  a PostgreSQL adapter.
+version: 2.0.0-dev.1
+publish_to: none
+repository: https://github.com/teetangh/prisma-flutter-connector
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+dependencies:
+  decimal: ^3.0.0
+  pfc_schema: ^2.0.0-dev.1
+  postgres: ^3.5.9
+
+dev_dependencies:
+  lints: ^5.0.0
+  path: ^1.9.0
+  test: ^1.25.0
