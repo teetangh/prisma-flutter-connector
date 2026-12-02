@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(dart pub publish*)",
+      "Bash(flutter pub publish*)",
+      "Bash(dart pub global run *publish*)",
+      "Bash(git tag*)",
+      "Bash(git push --tags*)",
+      "Bash(git push * --tags*)",
+      "Bash(git push --follow-tags*)",
+      "Bash(git push * --follow-tags*)",
+      "Bash(git push * refs/tags/*)",
+      "Bash(gh release create*)"
+    ]
+  }
+}
