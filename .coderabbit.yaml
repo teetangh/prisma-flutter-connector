@@ -1,0 +1,164 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# AGENTS.md owns shared engineering invariants; path rules add this repository's risks.
+# Top-level settings follow the consumer's application repositories (read 2026-12-02).
+language: en-US
+# Keep the tone within 250 characters or schema validation rejects the config.
+tone_instructions: >-
+  Be concise and evidence-based. Explain the concrete failure and who it
+  affects. Prioritize SQL correctness, bound parameters, data loss, type
+  fidelity and generated-API compatibility. Avoid speculative refactors
+  and style-only churn.
+reviews:
+  # Profile controls feedback volume; review triggers control quota consumption.
+  profile: chill
+  request_changes_workflow: false # reviews stay non-blocking; comments are triaged by our own flow
+  high_level_summary: true
+  high_level_summary_in_walkthrough: true
+  review_details: true
+  changed_files_summary: true
+  sequence_diagrams: true
+  estimate_code_review_effort: true
+  assess_linked_issues: true
+  related_issues: true
+  related_prs: true
+  suggested_labels: true
+  poem: false
+  abort_on_close: true
+  auto_review:
+    enabled: true
+    auto_incremental_review: false # one initial review; later reviews on demand
+    drafts: false
+    # The default target is main. Other bases, including stacked pull requests, are manual.
+    base_branches: []
+    ignore_title_keywords: ["WIP", "[skip review]", "DO NOT MERGE"]
+    labels: ["!do-not-review"]
+  path_instructions:
+    - path: "packages/runtime/lib/src/sql/**"
+      instructions: |
+        The SQL tree and the PostgreSQL dialect of version 2. The dialect is the
+        only place SQL text is written. Every value must be a bound parameter
+        typed from the schema's column type; identifiers go through the one
+        quoting function; sort direction, nulls position, join type and
+        operators are enums rendered by a switch. Flag any interpolation of a
+        value into SQL text, any LIKE pattern built without escaping %, _ and
+        backslash, and any way to build an UPDATE or DELETE without a predicate
+        (Update.where and Delete.where are required; "all rows" is explicit).
+        Check empty IN lists, NULL comparisons, reserved-word identifiers and
+        array and enum casts.
+    - path: "packages/runtime/lib/src/{query,engine,codec,adapter}/**"
+      instructions: |
+        Planner, engine, value codec and adapter interface. A unique-key
+        operation must accept exactly one complete unique key with no null, and
+        refuse anything else before SQL exists. Types come from column
+        metadata, never from the Dart value's shape or the first result row.
+        Decimal stays Decimal, BigInt stays BigInt, DateTime is UTC when read.
+        Relations load with a fixed number of statements per level, with keys
+        batched; flag a query per parent row. Inside a transaction every
+        statement must use the transaction's executor. Failures a caller can
+        meet are subclasses of PrismaException, not Exception, ArgumentError or
+        StateError. The runtime must not import pfc_schema or pfc_generator.
+    - path: "packages/runtime/lib/postgres.dart"
+      instructions: |
+        The package:postgres adapter. Parameters carry explicit PostgreSQL
+        types. Transactions use the driver's runTx and pin one connection.
+        Driver errors are mapped by SQLSTATE to typed exceptions; a mapping
+        that loses the original error or the constraint name is a defect.
+    - path: "packages/schema/lib/**"
+      instructions: |
+        Lexer, parser, AST and resolver for the Prisma schema language. The
+        result must agree with Prisma: compare any changed rule with Prisma's
+        source or documentation, and expect the pull request to cite it.
+        Relation pairing uses the @relation name, not only the type. Implicit
+        many-to-many join tables are _<relationName>, side A is the model (for
+        self-relations, the field) whose name sorts first. Diagnostics carry a
+        source span. A parse error must not cause follow-on errors elsewhere.
+    - path: "packages/generator/lib/**"
+      instructions: |
+        The client generator. Its output is an API: class, method and parameter
+        names follow 1.x (doc/v2/migration-from-1.x.md). Flag a change that
+        renames or retypes generated members without updating that page and
+        the checked-in client. Generated code must contain no dynamic, no
+        Freezed or part files, and must analyse clean under strict casts,
+        strict inference and strict raw types. Two schema names that become the
+        same Dart name must be refused, not silently merged. String literals in
+        generated code must be escaped.
+    - path: "packages/generator/test/golden/**"
+      instructions: |
+        Checked-in output of the generator for the synthetic fixture. Do not
+        review style here; it is generated. Do flag a change that is not
+        explained by a generator change in the same pull request, and any
+        change to names or types that the migration page does not mention.
+    - path: "packages/**/test/**"
+      instructions: |
+        A test must be able to fail for the behaviour it names. Prefer
+        assertions on the query tree, the SQL tree and bound parameters over
+        snapshots of SQL text. A test over a scripted adapter proves nothing
+        about PostgreSQL: a claim about what the database accepts, how a value
+        round-trips, a constraint or a transaction needs a case in the
+        integration or end-to-end suite, which run in GitHub Actions. Those
+        suites must refuse any database host that is not local before they
+        empty tables.
+    - path: "packages/schema/test/fixtures/**"
+      instructions: |
+        Fixtures are synthetic. Flag anything that looks like a real
+        application's schema, real customer or company names, or a fixture too
+        large to have been written for a test. The *.dmmf.json files are
+        Prisma's own output and are regenerated in CI, not hand-edited.
+    - path: "{lib,bin}/**/*.dart"
+      instructions: |
+        Version 1.x, the published package, in maintenance: fixes only. It
+        builds SQL by string concatenation, so check every change for a value
+        or keyword reaching SQL unbound, for an UPDATE or DELETE that can lose
+        its WHERE, and for types guessed from values. Do not ask for
+        version 2 designs here; do ask for a unit test that fails without the
+        fix. It must not import any pfc_* package.
+    - path: "test/**"
+      instructions: |
+        Version 1.x tests. Many assert SQL strings; a new test should say what
+        behaviour the string stands for. Integration tests must not point at a
+        hosted database by default.
+    - path: "{.github/workflows/**,tool/**,scripts/**,Makefile}"
+      instructions: |
+        A pushed version tag publishes to pub.dev through publish.yml: flag any
+        step that creates or pushes a tag, or runs dart pub publish outside
+        that workflow. Any step that can reach a database must target a
+        service container or localhost; prisma db push and migrations must
+        never run against another host. Node dependencies are pinned with a
+        lockfile, installed with npm ci, audited, and never committed. Secrets
+        must not be echoed or written to artifacts. Workflows for stacked pull
+        requests need path filters, since they have no branch filter.
+    - path: "{AGENTS.md,CLAUDE.md,.claude/**,doc/**,README.md,CHANGELOG.md,.coderabbit.yaml,packages/*/README.md,tool/*/README.md}"
+      instructions: |
+        Verify commands, paths, counts, versions and architecture claims
+        against current code. Each page must say which generation it describes
+        (1.x or version 2), and for version 2 what exists on which pull request
+        and what does not exist yet. Facts about Prisma need a source. No real
+        schema content. Unknown inputs are marked "needs owner input", not
+        invented. Review instructions must not treat green checks or zero
+        comments as proof of a completed review.
+  # Static analyzers supplement the repository's deterministic checks.
+  # Not enabled: SQL linters (the repository tracks no SQL files) and a Prisma
+  # schema linter (fixtures are deliberately unusual schemas).
+  tools:
+    semgrep: { enabled: true }
+    gitleaks: { enabled: true }
+    trufflehog: { enabled: true }
+    presidio: { enabled: true } # PII detector
+    actionlint: { enabled: true }
+    zizmor: { enabled: true } # GitHub Actions security
+    yamllint: { enabled: true }
+    github-checks: { enabled: true }
+  path_filters:
+    - "!**/pubspec.lock"
+    - "!**/package-lock.json"
+    - "!**/*.g.dart"
+    - "!**/*.freezed.dart"
+    - "!**/*.dmmf.json"
+chat:
+  auto_reply: true
+knowledge_base:
+  opt_out: false
+  code_guidelines:
+    enabled: true # auto-discovers root AGENTS.md; skills are not blanket-loaded
+  learnings:
+    scope: local
