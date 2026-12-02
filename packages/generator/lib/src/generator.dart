@@ -421,13 +421,13 @@ final class _Generator {
 
   String _modelFile(_Model model) {
     final out = StringBuffer(_header);
-    final ignores = <String>{
-      // AND / OR / NOT, in_, is_ and compound key names are the names
-      // Prisma and 1.x use.
-      'non_constant_identifier_names',
-    };
-    out.writeln('// ignore_for_file: ${ignores.join(', ')}');
-    out.writeln();
+    // AND / OR / NOT, in_, is_ and compound key names are the names Prisma
+    // and 1.x use. Relative imports keep the output independent of where it
+    // is written.
+    out
+      ..writeln('// ignore_for_file: always_use_package_imports, '
+          'non_constant_identifier_names')
+      ..writeln();
 
     final columns = [for (final c in model.columns) c.meta];
     if (columns.any((c) => c.kind == ScalarKind.bytes)) {
@@ -1287,6 +1287,7 @@ final class _Generator {
 
   String _clientFile() {
     final out = StringBuffer(_header)
+      ..writeln('// ignore_for_file: always_use_package_imports')
       ..writeln()
       ..writeln("import 'package:pfc_runtime/pfc_runtime.dart' as rt;")
       ..writeln()
