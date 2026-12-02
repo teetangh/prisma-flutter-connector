@@ -161,7 +161,7 @@ final class Tuple extends SqlExpr {
 }
 
 /// How [Like] matches.
-enum LikeMode { contains, startsWith, endsWith }
+enum LikeMode { contains, startsWith, endsWith, exact }
 
 /// `operand LIKE pattern`, where the pattern is built from [text] with its
 /// wildcard characters escaped, so the text only ever matches literally.

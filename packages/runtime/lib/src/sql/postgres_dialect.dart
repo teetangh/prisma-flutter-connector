@@ -377,6 +377,7 @@ final class _Renderer {
           LikeMode.contains => '%$escaped%',
           LikeMode.startsWith => '$escaped%',
           LikeMode.endsWith => '%$escaped',
+          LikeMode.exact => escaped,
         };
         _bind(pattern, const WireType(WireBase.text), null);
         sql.write(r" ESCAPE '\'");
