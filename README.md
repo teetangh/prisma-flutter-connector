@@ -4,6 +4,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Tests](https://github.com/teetangh/prisma-flutter-connector/workflows/Unit%20Tests/badge.svg)](https://github.com/teetangh/prisma-flutter-connector/actions)
 
+> **Maintenance only.** 1.0.1 is the last feature release of `prisma_flutter_connector`. The 1.x line receives fixes for serious defects only, and no new features. Upgrade from 1.0.0: it can run a table-wide `UPDATE` or `DELETE` when a unique-keyed call is made with an empty key (see the [changelog](CHANGELOG.md)).
+>
+> A successor with a different design is being developed separately and is not published. There is no drop-in replacement on pub.dev.
+
 A type-safe, 100% pure-Dart Prisma ORM connector and AST code generator for Dart servers (Dart Frog, Shelf) and Flutter apps. Generate Freezed models, typed filters, model delegates, and `PrismaClient` directly from your `schema.prisma` — no GraphQL server required.
 
 ## Features

@@ -6,6 +6,9 @@ All notable changes to the Prisma Flutter Connector.
 
 ## [1.0.1] - 2026-12-01
 
+The last feature release of the 1.x line; from here it receives fixes for
+serious defects only.
+
 A **safety and correctness** patch for the 1.x line. Regenerate your client
 after upgrading (`dart run prisma_flutter_connector:generate ...`, then
 `build_runner`): several fixes are in the generated code.
