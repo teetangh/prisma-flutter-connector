@@ -43,7 +43,10 @@ class CbModelGenerator {
       ..comments.add(
         // @JsonKey on freezed constructor params (@map columns, relation
         // fields) is a valid pattern that trips this lint; suppress file-wide.
-        'ignore_for_file: invalid_annotation_target',
+        _hasDisambiguatedWriteType(model)
+            // A disambiguated write-input name contains an underscore.
+            ? 'ignore_for_file: invalid_annotation_target, camel_case_types'
+            : 'ignore_for_file: invalid_annotation_target',
       )
       ..directives.addAll(directives)
       ..body.addAll([
@@ -267,9 +270,7 @@ class CbModelGenerator {
       {required bool allNullable}) {
     final entries = <String>[];
     for (final f in model.fields) {
-      if (f.isId || f.isCreatedAt || f.isUpdatedAt || _isRelationField(f)) {
-        continue;
-      }
+      if (_isOmittedFromInput(f, isCreate: !allNullable)) continue;
       final name = f.name;
       final dartType = _toDartType(f.type);
       final nullable = allNullable || _isCreateInputFieldNullable(f);
@@ -300,6 +301,25 @@ class CbModelGenerator {
     }
     return 'return <String, dynamic>{${entries.join(', ')},};';
   }
+
+  /// Whether [f] is left out of a Create/Update input class and its `toJson`.
+  ///
+  /// Relation objects and the `@default(now())` / `@updatedAt` timestamps are
+  /// never part of an input. An `@id` field is left out when something else
+  /// supplies it (`@default(uuid())`, `autoincrement()`, ...), but a primary
+  /// key with no default has to come from the caller, so it stays in the
+  /// create input, where it is required. Update inputs never carry the id.
+  bool _isOmittedFromInput(PrismaField f, {required bool isCreate}) {
+    if (f.isCreatedAt || f.isUpdatedAt || _isRelationField(f)) return true;
+    if (!f.isId) return false;
+    return !(isCreate && _isCallerSuppliedId(f));
+  }
+
+  /// A primary key the database and the client cannot fill in: an `@id` field
+  /// with no `@default`, such as a natural key or a foreign key used as the
+  /// primary key.
+  bool _isCallerSuppliedId(PrismaField f) =>
+      f.isId && f.defaultValue == null && !f.hasEmptyListDefault;
 
   /// Whether a CreateInput field is nullable in the generated Dart class.
   bool _isCreateInputFieldNullable(PrismaField f) {
@@ -461,9 +481,7 @@ class CbModelGenerator {
   Class _buildCreateInput(PrismaModel model) {
     final params = <Parameter>[];
     for (final f in model.fields) {
-      if (f.isId || f.isCreatedAt || f.isUpdatedAt || _isRelationField(f)) {
-        continue;
-      }
+      if (_isOmittedFromInput(f, isCreate: true)) continue;
       params.add(_createInputParam(f));
     }
     _addRelationWriteParams(model, params);
@@ -515,9 +533,7 @@ class CbModelGenerator {
   Class _buildUpdateInput(PrismaModel model) {
     final params = <Parameter>[];
     for (final f in model.fields) {
-      if (f.isId || f.isCreatedAt || f.isUpdatedAt || _isRelationField(f)) {
-        continue;
-      }
+      if (_isOmittedFromInput(f, isCreate: false)) continue;
       final dartType = _toDartType(f.type);
       params.add(Parameter((p) => p
         ..name = f.name
@@ -707,8 +723,45 @@ class CbModelGenerator {
 
   // === Nested relation write inputs (create/connect/disconnect) ===
 
-  String _relationWriteTypeName(PrismaModel model, PrismaField f) =>
+  static String _plainWriteTypeName(PrismaModel model, PrismaField f) =>
       '${model.name}${f.name[0].toUpperCase()}${f.name.substring(1)}WriteInput';
+
+  /// Plain write-input names that more than one relation would produce.
+  ///
+  /// The plain name joins the model name and the field name, so two relations
+  /// can spell the same class: `Organization.invoiceReceipts` and
+  /// `OrganizationInvoice.receipts` are both
+  /// `OrganizationInvoiceReceiptsWriteInput`. Two classes with one name make
+  /// the generated barrel fail to compile.
+  late final Set<String> _ambiguousWriteTypeNames = () {
+    final seen = <String>{};
+    final ambiguous = <String>{};
+    for (final model in schema.models) {
+      for (final f in model.fields.where((f) => f.isRelation)) {
+        final name = _plainWriteTypeName(model, f);
+        if (!seen.add(name)) ambiguous.add(name);
+      }
+    }
+    return ambiguous;
+  }();
+
+  /// The nested-write input class for a relation: `<Model><Field>WriteInput`.
+  ///
+  /// When that name is ambiguous (see [_ambiguousWriteTypeNames]) every
+  /// relation that shares it gets `<Model>_<Field>WriteInput` instead. The
+  /// underscore marks where the model name ends, which is what the plain name
+  /// loses. Names that are not ambiguous never change.
+  String _relationWriteTypeName(PrismaModel model, PrismaField f) {
+    final plain = _plainWriteTypeName(model, f);
+    if (!_ambiguousWriteTypeNames.contains(plain)) return plain;
+    return '${model.name}_${f.name[0].toUpperCase()}${f.name.substring(1)}'
+        'WriteInput';
+  }
+
+  /// Whether [model] has a relation whose write-input name was disambiguated.
+  bool _hasDisambiguatedWriteType(PrismaModel model) =>
+      model.fields.where((f) => f.isRelation).any((f) =>
+          _ambiguousWriteTypeNames.contains(_plainWriteTypeName(model, f)));
 
   /// Append one optional nested-write param per relation to a Create/Update
   /// input's param list, typed to the relation's `${...}WriteInput` class.

@@ -120,7 +120,7 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
       final queryBuilder = JsonQueryBuilder()
           .model('$t')
           .action(QueryAction.findUnique)
-          .where(_whereUniqueToJson(where));
+          .where(_whereUniqueToJson(where, 'findUnique'));
 
       if (include != null) queryBuilder.include(include.toJson());
 
@@ -641,7 +641,7 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
       final query = JsonQueryBuilder()
           .model('$t')
           .action(QueryAction.update)
-          .where(_whereUniqueToJson(where))
+          .where(_whereUniqueToJson(where, 'update'))
           .data(data0)
           .build();
 
@@ -675,7 +675,7 @@ $mutationBlock
       final query = JsonQueryBuilder()
           .model('$t')
           .action(QueryAction.upsert)
-          .where(_whereUniqueToJson(where))
+          .where(_whereUniqueToJson(where, 'upsert'))
           .data({'create': create.toJson(), 'update': update.toJson()})
           .build();
 
@@ -735,11 +735,13 @@ $mutationBlock
       ..required = true
       ..type = refer('${m}WhereUniqueInput')))
     ..body = Code('''
+      // Validate the key before anything is read or written.
+      final key = _whereUniqueToJson(where, 'delete');
       final existing = await findUniqueOrThrow(where: where);
       final query = JsonQueryBuilder()
           .model('$t')
           .action(QueryAction.delete)
-          .where(_whereUniqueToJson(where))
+          .where(key)
           .build();
 
       final affected = await _executor.executeMutation(query);
@@ -928,15 +930,40 @@ $mutationBlock
       });
     '''));
 
+  /// `_whereUniqueToJson(where, [operation])`.
+  ///
+  /// With an [operation] name (findUnique / update / upsert / delete) the
+  /// helper refuses a key with no value set: every field of a generated
+  /// `WhereUniqueInput` is optional, so an "empty" one is representable, and
+  /// passing it on would produce a statement without a `WHERE` clause. A
+  /// `cursor` is converted without an operation name and keeps its old
+  /// behaviour (an empty cursor is ignored).
   Method _whereUniqueToJson(String m) => Method((b) => b
     ..name = '_whereUniqueToJson'
-    ..docs.add('/// Convert WhereUniqueInput to JSON for JsonQueryBuilder')
+    ..docs.addAll([
+      '/// Convert WhereUniqueInput to JSON for JsonQueryBuilder.',
+      '///',
+      '/// When [operation] is given, throws [InvalidWhereUniqueException] if',
+      '/// no unique key is set, so a unique-keyed call can never run without',
+      '/// a predicate.',
+    ])
     ..returns = refer('Map<String, dynamic>')
     ..requiredParameters.add(Parameter((p) => p
       ..name = 'where'
       ..type = refer('${m}WhereUniqueInput')))
-    ..body = Code(
-        "return where.toJson()..removeWhere((key, value) => value == null);"));
+    ..optionalParameters.add(Parameter((p) => p
+      ..name = 'operation'
+      ..type = refer('String?')))
+    ..body = Code("""
+      final json = where.toJson()..removeWhere((key, value) => value == null);
+      if (operation != null && json.isEmpty) {
+        throw InvalidWhereUniqueException.emptyKey(
+          operation: operation,
+          model: '$m',
+        );
+      }
+      return json;
+    """));
 
   Method _whereToJson(String m) => Method((b) => b
     ..name = '_whereToJson'

@@ -95,6 +95,13 @@ class CbSchemaRegistryGenerator {
     ''');
   }
 
+  /// Build the `RelationInfo` entry for every relation field of [model].
+  ///
+  /// The two sides of a relation are paired by relation name (or as the single
+  /// unnamed pair between two models), which is how Prisma pairs them. Two
+  /// models can be linked by several relations, and a model can relate to
+  /// itself, so "the target has some field pointing back at me" is not enough
+  /// to tell which relation a field belongs to.
   List<_RelEntry> _resolveRelations(PrismaModel model) {
     final entries = <_RelEntry>[];
 
@@ -106,118 +113,177 @@ class CbSchemaRegistryGenerator {
           schema.models.where((m) => m.name == target).firstOrNull;
       if (targetModel == null) continue;
 
+      final opposite = _oppositeField(model, field, targetModel);
+
       if (field.isList) {
-        if (_isManyToMany(model, field, targetModel)) {
-          final jt = _junctionTableName(model.name, target);
-          final jc = model.name.compareTo(target) < 0 ? 'A' : 'B';
-          final ic = model.name.compareTo(target) < 0 ? 'B' : 'A';
+        if (_isManyToMany(field, opposite)) {
+          final isSideA = _isSideA(model, field, targetModel, opposite!);
           entries.add(_RelEntry(
             fieldName: field.name,
             code: "RelationInfo.manyToMany("
                 "name: '${field.name}', "
                 "targetModel: '$target', "
-                "joinTable: '$jt', "
-                "joinColumn: '$jc', "
-                "inverseJoinColumn: '$ic')",
+                "joinTable: '${_junctionTableName(model, field, targetModel)}', "
+                "joinColumn: '${isSideA ? 'A' : 'B'}', "
+                "inverseJoinColumn: '${isSideA ? 'B' : 'A'}')",
           ));
         } else {
-          final fk = _resolveFkColumn(
-            targetModel,
-            _findForeignKey(targetModel, model.name,
-                relationName: field.relationName),
-          );
+          // One-to-many: the foreign key lives on the target, declared by the
+          // opposite field of this relation.
+          final fkField = _hasFields(opposite)
+              ? opposite!.relationFromFields!.first
+              : _findForeignKey(targetModel, model.name,
+                  relationName: field.relationName);
+          final fk = _resolveFkColumn(targetModel, fkField);
           entries.add(_RelEntry(
             fieldName: field.name,
             code: "RelationInfo.oneToMany("
                 "name: '${field.name}', "
                 "targetModel: '$target', "
-                "foreignKey: '$fk')",
+                "foreignKey: '$fk'"
+                "${_referencesArg(model, opposite?.relationToFields)})",
           ));
         }
-      } else {
-        // FK on THIS model: the field's own @relation(fields: [...]) or a
-        // sibling scalar declared by another relation field to the same
-        // target.
-        final ownFkField = (field.relationFromFields?.isNotEmpty ?? false)
-            ? field.relationFromFields!.first
-            : _findForeignKeyOnModel(model, target,
-                relationName: field.relationName);
-        final ownFk =
-            ownFkField == null ? null : _resolveFkColumn(model, ownFkField);
+        continue;
+      }
 
-        if (ownFk == null) {
-          // FK on the TARGET model (e.g. Program.licensedSeatConfig where
-          // LicensedSeatConfig.programId owns the relation): non-owner
-          // one-to-one joined via the target's FK back to our PK.
-          final backCandidates = targetModel.fields.where((f) =>
-              f.isRelation &&
-              f.type == model.name &&
-              !f.isList &&
-              (f.relationFromFields?.isNotEmpty ?? false));
-          // With multiple relations between the same pair of models, bind
-          // by the shared @relation("name") instead of taking the first.
-          final targetBack = field.relationName != null
-              ? (backCandidates
-                      .where((f) => f.relationName == field.relationName)
-                      .firstOrNull ??
-                  backCandidates.firstOrNull)
-              : backCandidates.firstOrNull;
-          if (targetBack != null) {
-            final backFk = _resolveFkColumn(
-                targetModel, targetBack.relationFromFields!.first);
-            entries.add(_RelEntry(
-              fieldName: field.name,
-              code: "RelationInfo.oneToOne("
+      if (_hasFields(field)) {
+        // This model owns the foreign key. It is one-to-one when the opposite
+        // side is a single record, many-to-one when it is a list (or absent).
+        final fk = _resolveFkColumn(model, field.relationFromFields!.first);
+        final references = _referencesArg(targetModel, field.relationToFields);
+        final isOneToOne = opposite != null && !opposite.isList;
+        entries.add(_RelEntry(
+          fieldName: field.name,
+          code: isOneToOne
+              ? "RelationInfo.oneToOne("
                   "name: '${field.name}', "
                   "targetModel: '$target', "
-                  "foreignKey: '$backFk', "
-                  "isOwner: false)",
-            ));
-            continue;
-          }
-        }
+                  "foreignKey: '$fk'$references, "
+                  "isOwner: true)"
+              : "RelationInfo.manyToOne("
+                  "name: '${field.name}', "
+                  "targetModel: '$target', "
+                  "foreignKey: '$fk'$references)",
+        ));
+        continue;
+      }
 
-        // Last resort keeps the historical convention-based guess.
-        final fk = ownFk ?? '${toLowerCamelCase(field.type)}Id';
+      if (_hasFields(opposite)) {
+        // The target owns the foreign key (e.g. Program.licensedSeatConfig
+        // where LicensedSeatConfig.programId holds it): the non-owning side of
+        // a one-to-one, joined through the target's key back to this model.
+        final backFk =
+            _resolveFkColumn(targetModel, opposite!.relationFromFields!.first);
+        entries.add(_RelEntry(
+          fieldName: field.name,
+          code: "RelationInfo.oneToOne("
+              "name: '${field.name}', "
+              "targetModel: '$target', "
+              "foreignKey: '$backFk'"
+              "${_referencesArg(model, opposite.relationToFields)}, "
+              "isOwner: false)",
+        ));
+        continue;
+      }
 
-        final backRef = targetModel.fields
-            .where((f) => f.isRelation && f.type == model.name && !f.isList);
-        if (backRef.isNotEmpty) {
-          entries.add(_RelEntry(
-            fieldName: field.name,
-            code: "RelationInfo.oneToOne("
+      // Neither side declares `fields`: not a valid Prisma relation. Keep the
+      // historical convention-based guess rather than dropping the field.
+      final fk = '${toLowerCamelCase(field.type)}Id';
+      final hasSingleBackRef = targetModel.fields
+          .any((f) => f.isRelation && f.type == model.name && !f.isList);
+      entries.add(_RelEntry(
+        fieldName: field.name,
+        code: hasSingleBackRef
+            ? "RelationInfo.oneToOne("
                 "name: '${field.name}', "
                 "targetModel: '$target', "
                 "foreignKey: '$fk', "
-                "isOwner: true)",
-          ));
-        } else {
-          entries.add(_RelEntry(
-            fieldName: field.name,
-            code: "RelationInfo.manyToOne("
+                "isOwner: true)"
+            : "RelationInfo.manyToOne("
                 "name: '${field.name}', "
                 "targetModel: '$target', "
                 "foreignKey: '$fk')",
-          ));
-        }
-      }
+      ));
     }
 
     return entries;
   }
 
-  bool _isManyToMany(
-      PrismaModel model, PrismaField field, PrismaModel targetModel) {
-    if (!field.isList) return false;
-    if (field.relationFromFields?.isNotEmpty == true) return false;
+  bool _hasFields(PrismaField? field) =>
+      field?.relationFromFields?.isNotEmpty ?? false;
+
+  /// The field on [targetModel] that is the other side of [field]'s relation.
+  ///
+  /// Sides are paired by `@relation("name")`. A field without a name pairs
+  /// with the unnamed field pointing back at [model]; Prisma allows at most
+  /// one unnamed relation between two models. In a self-relation the opposite
+  /// is another field of the same model, never [field] itself.
+  PrismaField? _oppositeField(
+    PrismaModel model,
+    PrismaField field,
+    PrismaModel targetModel,
+  ) {
     return targetModel.fields
-        .where((f) => f.isRelation && f.type == model.name && f.isList)
-        .isNotEmpty;
+        .where((f) =>
+            f.isRelation &&
+            f.type == model.name &&
+            !identical(f, field) &&
+            f.relationName == field.relationName)
+        .firstOrNull;
   }
 
-  String _junctionTableName(String a, String b) {
-    final sorted = [a, b]..sort();
+  /// An implicit many-to-many relation: both sides are lists and neither side
+  /// declares `fields` (Prisma keeps the links in a hidden join table).
+  bool _isManyToMany(PrismaField field, PrismaField? opposite) {
+    return field.isList &&
+        opposite != null &&
+        opposite.isList &&
+        !_hasFields(field) &&
+        !_hasFields(opposite);
+  }
+
+  /// Whether [field] is side A of its many-to-many relation.
+  ///
+  /// Prisma orders the two models by name, and the two fields of a
+  /// self-relation by field name; column `A` of the join table references side
+  /// A. The names compared are the ones written in the schema, not the Dart
+  /// names a reserved word may have been renamed to.
+  bool _isSideA(
+    PrismaModel model,
+    PrismaField field,
+    PrismaModel targetModel,
+    PrismaField opposite,
+  ) {
+    final byModel = model.originalName.compareTo(targetModel.originalName);
+    if (byModel != 0) return byModel < 0;
+    return field.originalName.compareTo(opposite.originalName) < 0;
+  }
+
+  /// Name of the hidden join table of an implicit many-to-many relation:
+  /// `_<RelationName>` when the relation is named, otherwise `_<A>To<B>` with
+  /// the two schema model names in alphabetical order.
+  String _junctionTableName(
+    PrismaModel model,
+    PrismaField field,
+    PrismaModel targetModel,
+  ) {
+    final relationName = field.relationName;
+    if (relationName != null && relationName.isNotEmpty) {
+      return '_$relationName';
+    }
+    final sorted = [model.originalName, targetModel.originalName]..sort();
     return '_${sorted[0]}To${sorted[1]}';
+  }
+
+  /// `, references: ['col']` for a relation whose referenced column is not
+  /// the default `id`, otherwise an empty string. [referenced] holds the
+  /// Dart field names from `references: [...]`; only the first is used
+  /// because the runtime joins on a single column.
+  String _referencesArg(PrismaModel referencedModel, List<String>? referenced) {
+    if (referenced == null || referenced.isEmpty) return '';
+    final column = _resolveFkColumn(referencedModel, referenced.first);
+    return column == 'id' ? '' : ", references: ['$column']";
   }
 
   /// Resolve a Prisma field identifier to its database column name on
@@ -250,24 +316,6 @@ class CbSchemaRegistryGenerator {
         : candidates.firstOrNull;
     if (match != null) return match.relationFromFields!.first;
     return '${toLowerCamelCase(sourceModel)}Id';
-  }
-
-  String? _findForeignKeyOnModel(
-    PrismaModel model,
-    String target, {
-    String? relationName,
-  }) {
-    final candidates = model.fields.where((f) =>
-        f.isRelation &&
-        f.type == target &&
-        f.relationFromFields?.isNotEmpty == true);
-    final match = relationName != null
-        ? (candidates
-                .where((f) => f.relationName == relationName)
-                .firstOrNull ??
-            candidates.firstOrNull)
-        : candidates.firstOrNull;
-    return match?.relationFromFields!.first;
   }
 
   String _prismaTypeToDartType(String t) => switch (t) {

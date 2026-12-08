@@ -10,6 +10,8 @@ library;
 import 'dart:convert';
 
 import 'package:prisma_flutter_connector/src/runtime/adapters/types.dart';
+import 'package:prisma_flutter_connector/src/runtime/errors/prisma_exceptions.dart';
+import 'package:prisma_flutter_connector/src/runtime/ids/cuid.dart';
 import 'package:prisma_flutter_connector/src/runtime/query/json_protocol.dart';
 import 'package:prisma_flutter_connector/src/runtime/query/relation_compiler.dart';
 import 'package:prisma_flutter_connector/src/runtime/schema/schema_registry.dart';
@@ -225,6 +227,10 @@ class SqlCompiler {
     }
   }
 
+  /// Whether [action] is a find that must be addressed by a unique key.
+  bool _isUniqueFind(String action) =>
+      action == 'findUnique' || action == 'findUniqueOrThrow';
+
   /// Compile a SELECT query (findUnique, findFirst, findMany).
   SqlQuery _compileFindQuery(JsonQuery query, {required bool single}) {
     final args = query.args.arguments ?? {};
@@ -383,6 +389,15 @@ class SqlCompiler {
       }
     }
 
+    // findUnique must select by a key: with no predicate it would return an
+    // arbitrary row (`SELECT ... LIMIT 1`).
+    if (_isUniqueFind(query.action) && effectiveWhere.isEmpty) {
+      throw InvalidWhereUniqueException.emptyKey(
+        operation: query.action,
+        model: query.modelName,
+      );
+    }
+
     // Build ORDER BY clause
     // Pass baseAlias when JOINs are present to disambiguate column names
     final orderBy = args['orderBy'];
@@ -532,7 +547,11 @@ class SqlCompiler {
       if (data.containsKey(field.name) || data.containsKey(field.columnName)) {
         continue;
       }
-      if (field.defaultValue == 'uuid()' || field.defaultValue == 'cuid()') {
+      if (field.defaultValue == 'cuid()') {
+        // cuid() has no database-side generator: Prisma Client creates the
+        // value itself, so do the same on every provider.
+        data[field.name] = Cuid.generate();
+      } else if (field.defaultValue == 'uuid()') {
         if (isPg) data[field.name] = const _RawSql('gen_random_uuid()');
       } else if (field.defaultValue == 'now()' || field.isUpdatedAt) {
         data[field.name] = isPg
@@ -765,6 +784,16 @@ class SqlCompiler {
     values.addAll(whereArgs);
     types.addAll(whereTypes);
 
+    // A unique-keyed update must never run without a predicate: an empty key
+    // would otherwise become a table-wide UPDATE. updateMany may still omit
+    // WHERE on purpose.
+    if (query.action == 'update' && whereClause.isEmpty) {
+      throw InvalidWhereUniqueException.emptyKey(
+        operation: 'update',
+        model: query.modelName,
+      );
+    }
+
     final sql = 'UPDATE ${_quoteIdentifier(tableName)} '
         'SET ${setClauses.join(', ')}'
         '${whereClause.isNotEmpty ? ' WHERE $whereClause' : ''}';
@@ -808,6 +837,14 @@ class SqlCompiler {
       where,
       modelName: query.modelName,
     );
+
+    // Same guard as update: `delete` needs a key, `deleteMany` does not.
+    if (query.action == 'delete' && whereClause.isEmpty) {
+      throw InvalidWhereUniqueException.emptyKey(
+        operation: 'delete',
+        model: query.modelName,
+      );
+    }
 
     final sql = 'DELETE FROM ${_quoteIdentifier(tableName)}'
         '${whereClause.isNotEmpty ? ' WHERE $whereClause' : ''}';
@@ -1190,8 +1227,10 @@ class SqlCompiler {
     // Get the conflict key(s) from the where clause
     final conflictKeys = where.keys.toList();
     if (conflictKeys.isEmpty) {
-      throw ArgumentError(
-          'Upsert requires at least one unique field in where clause');
+      throw InvalidWhereUniqueException.emptyKey(
+        operation: 'upsert',
+        model: query.modelName,
+      );
     }
 
     // Autofill @default(uuid()/cuid()/now()) + @updatedAt on the CREATE arm,
@@ -1203,8 +1242,9 @@ class SqlCompiler {
         final present = createData.containsKey(field.name) ||
             createData.containsKey(field.columnName);
         if (!present) {
-          if (field.defaultValue == 'uuid()' ||
-              field.defaultValue == 'cuid()') {
+          if (field.defaultValue == 'cuid()') {
+            createData[field.name] = Cuid.generate();
+          } else if (field.defaultValue == 'uuid()') {
             if (pgLike) {
               createData[field.name] = const _RawSql('gen_random_uuid()');
             }
@@ -1520,8 +1560,9 @@ RETURNING *
             if (targetModel != null) {
               for (final field in targetModel.fields.values) {
                 if (childData.containsKey(field.name)) continue;
-                if (field.defaultValue == 'uuid()' ||
-                    field.defaultValue == 'cuid()') {
+                if (field.defaultValue == 'cuid()') {
+                  childData[field.name] = Cuid.generate();
+                } else if (field.defaultValue == 'uuid()') {
                   if (provider == 'postgresql' || provider == 'supabase') {
                     childData[field.name] = const _RawSql('gen_random_uuid()');
                   }
@@ -1995,7 +2036,8 @@ RETURNING *
     // Add ORDER BY for 'first' operation
     if (operation == 'first' && orderBy != null && orderBy.isNotEmpty) {
       final orderClauses = orderBy.entries
-          .map((e) => '${_quoteIdentifier(e.key)} ${e.value.toUpperCase()}')
+          .map((e) =>
+              '${_quoteIdentifier(e.key)} ${_sortDirection(e.value, e.key)}')
           .join(', ');
       sql.write(' ORDER BY $orderClauses LIMIT 1');
     }
@@ -2032,8 +2074,15 @@ RETURNING *
         } else if (value.containsKey('equals')) {
           // Handle equals operator with parameterized values
           final eqValue = value['equals'];
+          final insensitive = _insensitiveMode(value, field);
           if (eqValue == null) {
             conditions.add('${_quoteIdentifier(field)} IS NULL');
+          } else if (insensitive) {
+            args.add(_insensitiveOperand(eqValue, field, 'equals'));
+            argTypes.add(ArgType.string);
+            final paramIndex = startParamIndex + args.length - 1;
+            conditions.add('LOWER(${_quoteIdentifier(field)}) = '
+                'LOWER(${_placeholder(paramIndex)})');
           } else {
             args.add(eqValue);
             argTypes.add(_inferArgType(eqValue));
@@ -2111,8 +2160,9 @@ RETURNING *
     Map<String, dynamic> value,
     String? modelName,
   ) {
+    // `mode` is not an operator: it qualifies the operators beside it.
     final unknownOperators = value.keys
-        .where((key) => !_knownScalarOperators.contains(key))
+        .where((key) => key != 'mode' && !_knownScalarOperators.contains(key))
         .toList();
 
     if (unknownOperators.isNotEmpty) {
@@ -2124,6 +2174,70 @@ RETURNING *
         'If "$field" is a relation, use FilterOperators.some(), every(), or none().',
       );
     }
+
+    if (value['mode'] != null) {
+      final listOperators =
+          value.keys.where(_scalarListOperators.contains).toList();
+      if (listOperators.isNotEmpty) {
+        final modelInfo = modelName != null ? ' on model "$modelName"' : '';
+        throw ArgumentError(
+          '"mode" cannot be combined with "${listOperators.join('", "')}" '
+          'for field "$field"$modelInfo: it applies to the operators of a '
+          'String filter, and scalar-list operators have no case-insensitive '
+          'form.',
+        );
+      }
+    }
+  }
+
+  /// Operators of a scalar-list (array column) filter.
+  static const _scalarListOperators = {'has', 'hasEvery', 'hasSome', 'isEmpty'};
+
+  /// Whether `mode: 'insensitive'` changes the SQL on this provider.
+  ///
+  /// Prisma offers `mode` on PostgreSQL only among the SQL databases. On
+  /// SQLite and MySQL the mode is accepted and the statement is the same as
+  /// without it, so case sensitivity is whatever the column's collation gives.
+  bool _supportsInsensitiveMode() {
+    return provider == 'postgresql' || provider == 'supabase';
+  }
+
+  /// Read Prisma's `mode` key of a scalar filter (`{equals: 'Ada', mode:
+  /// 'insensitive'}`): true when the operators beside it must ignore case in
+  /// the SQL of this provider.
+  ///
+  /// Accepts `'default'` / `'insensitive'`, or an enum with one of those
+  /// names; a missing or null mode is `'default'`. Anything else throws
+  /// [InvalidFieldValueException] on every provider instead of being silently
+  /// treated as case-sensitive.
+  bool _insensitiveMode(Map<String, dynamic> filter, String field) {
+    final mode = filter['mode'];
+    if (mode == null) return false;
+    final raw = mode is Enum ? mode.name : mode;
+    if (raw == 'insensitive') return _supportsInsensitiveMode();
+    if (raw == 'default') return false;
+    throw InvalidFieldValueException(
+      'Invalid filter mode for "$field": expected "default" or '
+      '"insensitive".',
+      field: field,
+      value: mode,
+      expectedType: 'default | insensitive',
+    );
+  }
+
+  /// The operand of a case-insensitive comparison. Only text can be compared
+  /// that way, so any other value throws [InvalidFieldValueException] instead
+  /// of failing in the database. A null is passed through: it compares as it
+  /// does without the mode.
+  String? _insensitiveOperand(Object? value, String field, String operator) {
+    if (value == null || value is String) return value as String?;
+    throw InvalidFieldValueException(
+      'Filter "$operator" on "$field" has mode "insensitive", which applies '
+      'to String values only.',
+      field: field,
+      value: value,
+      expectedType: 'String',
+    );
   }
 
   /// Build WHERE clause from conditions.
@@ -2321,21 +2435,67 @@ RETURNING *
         // This catches invalid patterns early instead of generating bad SQL
         _validateScalarFilterOperators(field, value, modelName);
 
+        // Prisma's `mode: 'insensitive'` sits beside the operators and applies
+        // to all of them. in / notIn, the comparisons and the pattern
+        // operators compile to what Prisma builds on PostgreSQL: LOWER() on
+        // both sides, and ILIKE. equals / not deliberately differ from Prisma,
+        // which builds (NOT) ILIKE for them: here both sides are lowered and
+        // compared with = / !=, so the value matches literally (`%` and `_`
+        // are ordinary characters) and only case is ignored.
+        final insensitive = _insensitiveMode(value, field);
+        String insensitivePlaceholder(Object? operand, String operator) {
+          values.add(_insensitiveOperand(operand, field, operator));
+          types.add(operand == null ? ArgType.unknown : ArgType.string);
+          return _placeholder(paramIndex++);
+        }
+
+        String insensitiveIn(List<dynamic> list, String operator,
+            {bool negated = false}) {
+          final lowered = [
+            for (final element in list)
+              'LOWER(${insensitivePlaceholder(element, operator)})',
+          ];
+          return 'LOWER($columnName) ${negated ? 'NOT IN' : 'IN'} '
+              '(${lowered.join(', ')})';
+        }
+
         // Filter operators
         for (final op in value.entries) {
           switch (op.key) {
+            case 'mode':
+              // Read above; qualifies the other keys.
+              break;
             case 'equals':
+              if (insensitive && op.value != null) {
+                conditions.add('LOWER($columnName) = '
+                    'LOWER(${insensitivePlaceholder(op.value, op.key)})');
+                break;
+              }
               conditions.add('$columnName = ${_placeholder(paramIndex++)}');
               values.add(op.value);
               types.add(_inferArgType(op.value));
               break;
             case 'not':
+              if (insensitive && op.value != null) {
+                conditions.add('LOWER($columnName) != '
+                    'LOWER(${insensitivePlaceholder(op.value, op.key)})');
+                break;
+              }
               conditions.add('$columnName != ${_placeholder(paramIndex++)}');
               values.add(op.value);
               types.add(_inferArgType(op.value));
               break;
             case 'in':
               final list = op.value as List;
+              if (list.isEmpty) {
+                // `IN ()` is a syntax error; an empty list matches no row.
+                conditions.add('(1=0)');
+                break;
+              }
+              if (insensitive) {
+                conditions.add(insensitiveIn(list, op.key));
+                break;
+              }
               final placeholders =
                   List.generate(list.length, (_) => _placeholder(paramIndex++));
               conditions.add('$columnName IN (${placeholders.join(', ')})');
@@ -2344,6 +2504,15 @@ RETURNING *
               break;
             case 'notIn':
               final list = op.value as List;
+              if (list.isEmpty) {
+                // Nothing is excluded, so every row matches.
+                conditions.add('(1=1)');
+                break;
+              }
+              if (insensitive) {
+                conditions.add(insensitiveIn(list, op.key, negated: true));
+                break;
+              }
               final placeholders =
                   List.generate(list.length, (_) => _placeholder(paramIndex++));
               conditions.add('$columnName NOT IN (${placeholders.join(', ')})');
@@ -2351,33 +2520,35 @@ RETURNING *
               types.addAll(list.map(_inferArgType));
               break;
             case 'lt':
-              conditions.add('$columnName < ${_placeholder(paramIndex++)}');
-              values.add(op.value);
-              types.add(_inferArgType(op.value));
-              break;
             case 'lte':
-              conditions.add('$columnName <= ${_placeholder(paramIndex++)}');
-              values.add(op.value);
-              types.add(_inferArgType(op.value));
-              break;
             case 'gt':
-              conditions.add('$columnName > ${_placeholder(paramIndex++)}');
-              values.add(op.value);
-              types.add(_inferArgType(op.value));
-              break;
             case 'gte':
-              conditions.add('$columnName >= ${_placeholder(paramIndex++)}');
+              const comparisons = {
+                'lt': '<',
+                'lte': '<=',
+                'gt': '>',
+                'gte': '>=',
+              };
+              final comparison = comparisons[op.key];
+              if (insensitive && op.value != null) {
+                conditions.add('LOWER($columnName) $comparison '
+                    'LOWER(${insensitivePlaceholder(op.value, op.key)})');
+                break;
+              }
+              conditions
+                  .add('$columnName $comparison ${_placeholder(paramIndex++)}');
               values.add(op.value);
               types.add(_inferArgType(op.value));
               break;
             case 'contains':
-              // Support mode: 'insensitive' for case-insensitive search
+              // Case-insensitive with the filter's `mode`, or with the
+              // per-operator form `{value: ..., mode: 'insensitive'}`.
               final containsInsensitive =
                   op.value is Map && op.value['mode'] == 'insensitive';
               final containsValue =
                   op.value is Map ? op.value['value'] : op.value;
-              final containsOp = containsInsensitive &&
-                      (provider == 'postgresql' || provider == 'supabase')
+              final containsOp = insensitive ||
+                      containsInsensitive && _supportsInsensitiveMode()
                   ? 'ILIKE'
                   : 'LIKE';
               conditions
@@ -2386,13 +2557,14 @@ RETURNING *
               types.add(ArgType.string);
               break;
             case 'startsWith':
-              // Support mode: 'insensitive' for case-insensitive search
+              // Case-insensitive with the filter's `mode`, or with the
+              // per-operator form `{value: ..., mode: 'insensitive'}`.
               final startsWithInsensitive =
                   op.value is Map && op.value['mode'] == 'insensitive';
               final startsWithValue =
                   op.value is Map ? op.value['value'] : op.value;
-              final startsWithOp = startsWithInsensitive &&
-                      (provider == 'postgresql' || provider == 'supabase')
+              final startsWithOp = insensitive ||
+                      startsWithInsensitive && _supportsInsensitiveMode()
                   ? 'ILIKE'
                   : 'LIKE';
               conditions.add(
@@ -2401,13 +2573,14 @@ RETURNING *
               types.add(ArgType.string);
               break;
             case 'endsWith':
-              // Support mode: 'insensitive' for case-insensitive search
+              // Case-insensitive with the filter's `mode`, or with the
+              // per-operator form `{value: ..., mode: 'insensitive'}`.
               final endsWithInsensitive =
                   op.value is Map && op.value['mode'] == 'insensitive';
               final endsWithValue =
                   op.value is Map ? op.value['value'] : op.value;
-              final endsWithOp = endsWithInsensitive &&
-                      (provider == 'postgresql' || provider == 'supabase')
+              final endsWithOp = insensitive ||
+                      endsWithInsensitive && _supportsInsensitiveMode()
                   ? 'ILIKE'
                   : 'LIKE';
               conditions
@@ -2435,6 +2608,10 @@ RETURNING *
               if (notInOrNullList.isEmpty) {
                 // Empty list means always true (nothing to exclude)
                 conditions.add('(1=1)');
+              } else if (insensitive) {
+                final notIn =
+                    insensitiveIn(notInOrNullList, op.key, negated: true);
+                conditions.add('($notIn OR $columnName IS NULL)');
               } else {
                 final placeholders = List.generate(
                   notInOrNullList.length,
@@ -2454,6 +2631,9 @@ RETURNING *
               if (inOrNullList.isEmpty) {
                 // Empty list means only NULL matches
                 conditions.add('$columnName IS NULL');
+              } else if (insensitive) {
+                final inList = insensitiveIn(inOrNullList, op.key);
+                conditions.add('($inList OR $columnName IS NULL)');
               } else {
                 final placeholders = List.generate(
                   inOrNullList.length,
@@ -2469,6 +2649,12 @@ RETURNING *
 
             case 'equalsOrNull':
               // Generates: (field = value OR field IS NULL)
+              if (insensitive && op.value != null) {
+                conditions.add('(LOWER($columnName) = '
+                    'LOWER(${insensitivePlaceholder(op.value, op.key)}) '
+                    'OR $columnName IS NULL)');
+                break;
+              }
               conditions.add(
                 '($columnName = ${_placeholder(paramIndex++)} OR $columnName IS NULL)',
               );
@@ -2985,27 +3171,85 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
       String direction;
       String? nullsPosition;
 
+      // Direction and NULLS position are keywords, not values: they cannot be
+      // bound as parameters, so only the known spellings may reach the SQL.
       if (entry.value is Map) {
         // Extended syntax: {sort: 'desc', nulls: 'last'}
-        final options = entry.value as Map<String, dynamic>;
-        direction = options['sort'] == 'desc' ? 'DESC' : 'ASC';
-        nullsPosition = options['nulls'] as String?; // 'first' or 'last'
+        final options = entry.value as Map;
+        direction = _entryDirection(entry.value, entry.key);
+        nullsPosition = _nullsPosition(options['nulls'], entry.key);
       } else {
         // Simple syntax: 'desc' or 'asc'
-        direction = entry.value == 'desc' ? 'DESC' : 'ASC';
+        direction = _entryDirection(entry.value, entry.key);
       }
 
       var clause = '$field $direction';
 
       // Add NULLS positioning if specified and supported
       if (nullsPosition != null && _supportsNullsOrdering()) {
-        clause += ' NULLS ${nullsPosition.toUpperCase()}';
+        clause += ' NULLS $nullsPosition';
       }
 
       clauses.add(clause);
     }
 
     return clauses.join(', ');
+  }
+
+  /// Map a sort direction to its SQL keyword.
+  ///
+  /// Accepts `'asc'` / `'desc'` (any case) or an enum whose `name` is one of
+  /// those (the generated `SortOrder`). Anything else throws
+  /// [InvalidFieldValueException] instead of being written into the statement
+  /// or silently treated as ascending.
+  String _sortDirection(Object? value, String field) {
+    final raw = value is Enum ? value.name : value;
+    if (raw is String) {
+      switch (raw.toLowerCase()) {
+        case 'asc':
+          return 'ASC';
+        case 'desc':
+          return 'DESC';
+      }
+    }
+    throw InvalidFieldValueException(
+      'Invalid sort direction for "$field": expected "asc" or "desc".',
+      field: field,
+      value: value,
+      expectedType: 'asc | desc',
+    );
+  }
+
+  /// Direction keyword for one `orderBy` entry, in either the simple form
+  /// (`'desc'`) or the extended form (`{sort: 'desc', nulls: 'last'}`). The
+  /// extended form defaults to ascending when `sort` is left out.
+  String _entryDirection(Object? value, String field) {
+    if (value is Map) {
+      final sort = value['sort'];
+      return sort == null ? 'ASC' : _sortDirection(sort, field);
+    }
+    return _sortDirection(value, field);
+  }
+
+  /// Map a NULLS position to its SQL keyword (`FIRST` / `LAST`), or null when
+  /// none was requested. Anything else throws [InvalidFieldValueException].
+  String? _nullsPosition(Object? value, String field) {
+    if (value == null) return null;
+    final raw = value is Enum ? value.name : value;
+    if (raw is String) {
+      switch (raw.toLowerCase()) {
+        case 'first':
+          return 'FIRST';
+        case 'last':
+          return 'LAST';
+      }
+    }
+    throw InvalidFieldValueException(
+      'Invalid nulls position for "$field": expected "first" or "last".',
+      field: field,
+      value: value,
+      expectedType: 'first | last',
+    );
   }
 
   /// Check if the database provider supports NULLS FIRST/LAST ordering.
@@ -3121,10 +3365,7 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
     final result = <(String, bool)>[];
     void addMap(Map<String, dynamic> m) {
       for (final e in m.entries) {
-        final desc = e.value is Map
-            ? (e.value as Map)['sort'] == 'desc'
-            : e.value == 'desc';
-        result.add((e.key, desc));
+        result.add((e.key, _entryDirection(e.value, e.key) == 'DESC'));
       }
     }
 

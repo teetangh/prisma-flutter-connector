@@ -4,6 +4,108 @@ All notable changes to the Prisma Flutter Connector.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-01
+
+The last feature release of the 1.x line; from here it receives fixes for
+serious defects only.
+
+A **safety and correctness** patch for the 1.x line. Regenerate your client
+after upgrading (`dart run prisma_flutter_connector:generate ...`, then
+`build_runner`): several fixes are in the generated code.
+
+### Security
+- **Unique-keyed writes can no longer run without a `WHERE` clause.** Every
+  field of a generated `*WhereUniqueInput` is optional, so an input with no
+  value set was accepted, and `update(where: UserWhereUniqueInput(), ...)`
+  compiled to `UPDATE "User" SET ...` for the whole table; `delete` compiled
+  to `DELETE FROM "User"`. `findUnique` with no key returned an arbitrary row.
+  These calls now throw `InvalidWhereUniqueException` before anything is sent
+  to the database:
+  - `SqlCompiler` refuses `update`, `delete`, `upsert`, `findUnique` and
+    `findUniqueOrThrow` queries whose `where` produces no predicate.
+  - Generated delegates validate the key in `findUnique`, `update`, `upsert`
+    and `delete` before they build the query (`delete` validates before its
+    initial read).
+  - `updateMany` and `deleteMany` are unchanged: they may still omit `where`.
+- **`ORDER BY` modifiers are whitelisted.** The `nulls` value of an extended
+  `orderBy` entry and the sort direction of a `ComputedField.first(orderBy:)`
+  were concatenated into the SQL text. Only `asc` / `desc` and `first` /
+  `last` (any case, or an enum with one of those names) are accepted now;
+  anything else throws `InvalidFieldValueException`.
+
+### Fixed
+- **Relations are paired by relation name.** The schema-registry generator
+  treated a list field as many-to-many whenever the target model had *any*
+  list pointing back, so with two relations between the same models, or with a
+  self-relation, a one-to-many was registered against a join table that does
+  not exist. A relation is now many-to-many only when the opposite field *of
+  the same relation* is also a list and neither side declares `fields`.
+  To-one relations are paired the same way, so a relation is one-to-one only
+  when its own opposite side is a single record.
+- **Implicit many-to-many join tables follow Prisma's naming.** A named
+  relation uses `_<RelationName>` (it was always `_<A>To<B>`), an unnamed one
+  `_<A>To<B>` with the model names sorted. The `A`/`B` column order and the
+  table name use the model names written in the schema, not the Dart names of
+  renamed models (`Class` -> `ClassModel`), and a many-to-many self-relation
+  orders its two sides by field name.
+- **A relation that references a column other than `id`** now registers
+  `references: [...]` (it always joined on `id`).
+- **Primary keys without a default are part of `Create*Input`.** An `@id`
+  field with no `@default` (a natural key, or a foreign key used as the
+  primary key) was dropped from the create input, so such a row could not be
+  created through the typed API. It is now a required field of
+  `Create*Input` and of its `toJson`. Ids with a default (`uuid()`, `cuid()`,
+  `autoincrement()`, `dbgenerated(...)`) and all update inputs are unchanged.
+- **`@default(cuid())` generates a cuid.** It was filled with
+  `gen_random_uuid()`, a UUID. The value is now created in Dart in the cuid
+  layout Prisma Client uses (`c` + timestamp + counter + fingerprint + random,
+  25 base-36 characters) and bound as a parameter, on every provider.
+  `@default(uuid())` is unchanged.
+- **An empty `in: []` no longer produces `IN ()`**, which is a syntax error.
+  It compiles to an always-false predicate, and `notIn: []` to an always-true
+  one, matching Prisma.
+- **Sort direction is no longer guessed.** Any value other than `'desc'` used
+  to sort ascending silently, including `'DESC'` and a `SortOrder.desc` enum
+  passed in a raw map. Those now sort descending, and unknown values throw.
+- **`mode: 'insensitive'` applies to every operator of a String filter** on
+  PostgreSQL and Supabase (`equals`, `not`, `in`, `notIn`, `lt`/`lte`/`gt`/`gte`
+  as well as `contains`/`startsWith`/`endsWith`); it was dropped for all but
+  the last three. `equals` and `not` match the value literally and ignore only
+  case: unlike in Prisma, `%` and `_` are not wildcards there. Regenerate the
+  client.
+
+### Added
+- `InvalidWhereUniqueException` (a `RequiredFieldException`, code `P2012`)
+  with `model` and `operation`.
+- `PrismaModel.originalName` / `PrismaField.originalName` in the parser
+  output: the names as written in the schema.
+
+### Upgrade notes
+- Code that passed an empty `WhereUniqueInput` (all fields `null`) to
+  `findUnique`, `update`, `upsert` or `delete` now gets an exception instead
+  of a table-wide statement or an arbitrary row.
+- `Create*Input` gains a required field for models whose primary key has no
+  default; calls creating those models need the key.
+- Regenerated registries may name a different join table for named
+  many-to-many relations, and turn previously misdetected many-to-many
+  relations into one-to-many. In both cases the old output pointed at a table
+  that does not exist in a Prisma-managed database.
+- New rows get cuid-shaped ids for `@default(cuid())` columns. Existing rows
+  are not touched.
+
+### Fixed: two relations could generate the same nested-write class
+
+- The nested-write input for a relation is named `<Model><Field>WriteInput`.
+  Two relations can spell the same name: `Organization.invoiceReceipts` and
+  `OrganizationInvoice.receipts` both produced
+  `OrganizationInvoiceReceiptsWriteInput`, so the generated `index.dart`
+  exported one name from two files and did not compile.
+- When a name is ambiguous, every relation that shares it now gets
+  `<Model>_<Field>WriteInput` (`Organization_InvoiceReceiptsWriteInput`,
+  `OrganizationInvoice_ReceiptsWriteInput`). Names that are not ambiguous are
+  unchanged. A generated file that contains such a name ignores
+  `camel_case_types`.
+
 ## [1.0.0] - 2026-10-02
 
 The **pure-Dart v1.0** release — decouples `prisma_flutter_connector` from the

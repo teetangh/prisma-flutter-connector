@@ -115,6 +115,12 @@ class PrismaModel {
   /// (those are covered by field-level `@id`/`@unique`).
   final List<List<String>> compositeUniques;
 
+  /// The model name exactly as written in the schema, when it differs from
+  /// [name] (a model named after a Dart reserved word is renamed). Prisma
+  /// derives implicit many-to-many table names and their `A`/`B` column order
+  /// from this name, not from the Dart one.
+  final String? prismaName;
+
   const PrismaModel({
     required this.name,
     this.dbName,
@@ -122,7 +128,11 @@ class PrismaModel {
     required this.relations,
     this.compositeId = const [],
     this.compositeUniques = const [],
+    this.prismaName,
   });
+
+  /// The model name as written in the schema.
+  String get originalName => prismaName ?? name;
 
   /// Whether this model defines a composite primary key via `@@id([a, b])`.
   bool get hasCompositeId => compositeId.isNotEmpty;
@@ -148,6 +158,12 @@ class PrismaField {
   final List<String>? relationFromFields;
   final List<String>? relationToFields;
 
+  /// The field name exactly as written in the schema, when it differs from
+  /// [name] (reserved words are renamed and PascalCase names are
+  /// lower-cased). Prisma orders the two sides of a many-to-many
+  /// self-relation by this name.
+  final String? prismaName;
+
   const PrismaField({
     required this.name,
     required this.type,
@@ -164,7 +180,11 @@ class PrismaField {
     this.relationName,
     this.relationFromFields,
     this.relationToFields,
+    this.prismaName,
   });
+
+  /// The field name as written in the schema.
+  String get originalName => prismaName ?? name;
 
   /// Get the Dart type for this field
   String get dartType {
@@ -714,6 +734,8 @@ class PrismaParser {
             relationName: relationName,
             relationFromFields: relationFromFields,
             relationToFields: relationToFields,
+            prismaName:
+                schemaFieldName == normalizedName ? null : schemaFieldName,
           ));
         }
       }
@@ -725,6 +747,7 @@ class PrismaParser {
         relations: relations,
         compositeId: compositeId,
         compositeUniques: compositeUniques,
+        prismaName: originalModelName == modelName ? null : originalModelName,
       ));
     }
 

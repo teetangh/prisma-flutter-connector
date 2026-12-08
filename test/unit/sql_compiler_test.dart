@@ -4,6 +4,7 @@ import 'package:prisma_flutter_connector/src/runtime/query/json_protocol.dart';
 import 'package:prisma_flutter_connector/src/runtime/query/computed_field.dart';
 import 'package:prisma_flutter_connector/src/runtime/query/relation_compiler.dart';
 import 'package:prisma_flutter_connector/src/runtime/adapters/types.dart';
+import 'package:prisma_flutter_connector/src/runtime/errors/prisma_exceptions.dart';
 import 'package:prisma_flutter_connector/src/runtime/schema/schema_registry.dart';
 
 void main() {
@@ -314,7 +315,7 @@ void main() {
           expect(result.args, ['Jane', 'jane@test.com', '123']);
         });
 
-        test('generates UPDATE without WHERE', () {
+        test('refuses UPDATE without WHERE', () {
           const query = JsonQuery(
             modelName: 'User',
             action: 'update',
@@ -325,10 +326,12 @@ void main() {
             ),
           );
 
-          final result = compiler.compile(query);
-
-          expect(result.sql, 'UPDATE "User" SET "status" = \$1 RETURNING *');
-          expect(result.args, ['inactive']);
+          // A unique-keyed update without a key used to compile to a
+          // table-wide UPDATE; it is refused since 1.0.1.
+          expect(
+            () => compiler.compile(query),
+            throwsA(isA<InvalidWhereUniqueException>()),
+          );
         });
 
         test('throws error when data is missing', () {
@@ -365,17 +368,18 @@ void main() {
           expect(result.args, ['123']);
         });
 
-        test('generates DELETE without WHERE (dangerous!)', () {
+        test('refuses DELETE without WHERE', () {
           const query = JsonQuery(
             modelName: 'User',
             action: 'delete',
             args: JsonQueryArgs(arguments: {}),
           );
 
-          final result = compiler.compile(query);
-
-          expect(result.sql, 'DELETE FROM "User"');
-          expect(result.args, isEmpty);
+          // Used to compile to `DELETE FROM "User"`; refused since 1.0.1.
+          expect(
+            () => compiler.compile(query),
+            throwsA(isA<InvalidWhereUniqueException>()),
+          );
         });
       });
 
