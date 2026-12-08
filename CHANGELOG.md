@@ -69,8 +69,10 @@ after upgrading (`dart run prisma_flutter_connector:generate ...`, then
   passed in a raw map. Those now sort descending, and unknown values throw.
 - **`mode: 'insensitive'` applies to every operator of a String filter** on
   PostgreSQL and Supabase (`equals`, `not`, `in`, `notIn`, `lt`/`lte`/`gt`/`gte`
-  as well as `contains`/`startsWith`/`endsWith`), with the SQL Prisma builds;
-  it was dropped for all but the last three. Regenerate the client.
+  as well as `contains`/`startsWith`/`endsWith`); it was dropped for all but
+  the last three. `equals` and `not` match the value literally and ignore only
+  case: unlike in Prisma, `%` and `_` are not wildcards there. Regenerate the
+  client.
 
 ### Added
 - `InvalidWhereUniqueException` (a `RequiredFieldException`, code `P2012`)

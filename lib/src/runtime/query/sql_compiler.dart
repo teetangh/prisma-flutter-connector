@@ -2081,8 +2081,8 @@ RETURNING *
             args.add(_insensitiveOperand(eqValue, field, 'equals'));
             argTypes.add(ArgType.string);
             final paramIndex = startParamIndex + args.length - 1;
-            conditions.add(
-                '${_quoteIdentifier(field)} ILIKE ${_placeholder(paramIndex)}');
+            conditions.add('LOWER(${_quoteIdentifier(field)}) = '
+                'LOWER(${_placeholder(paramIndex)})');
           } else {
             args.add(eqValue);
             argTypes.add(_inferArgType(eqValue));
@@ -2436,11 +2436,12 @@ RETURNING *
         _validateScalarFilterOperators(field, value, modelName);
 
         // Prisma's `mode: 'insensitive'` sits beside the operators and applies
-        // to all of them. The SQL below is what Prisma builds on PostgreSQL:
-        // (NOT) ILIKE for equals / not and the pattern operators, LOWER() on
-        // both sides for in / notIn and the comparisons. As in Prisma, the
-        // operand of equals / not is then an ILIKE pattern, so `%` and `_` in
-        // it are wildcards.
+        // to all of them. in / notIn, the comparisons and the pattern
+        // operators compile to what Prisma builds on PostgreSQL: LOWER() on
+        // both sides, and ILIKE. equals / not deliberately differ from Prisma,
+        // which builds (NOT) ILIKE for them: here both sides are lowered and
+        // compared with = / !=, so the value matches literally (`%` and `_`
+        // are ordinary characters) and only case is ignored.
         final insensitive = _insensitiveMode(value, field);
         String insensitivePlaceholder(Object? operand, String operator) {
           values.add(_insensitiveOperand(operand, field, operator));
@@ -2466,8 +2467,8 @@ RETURNING *
               break;
             case 'equals':
               if (insensitive && op.value != null) {
-                conditions.add('$columnName ILIKE '
-                    '${insensitivePlaceholder(op.value, op.key)}');
+                conditions.add('LOWER($columnName) = '
+                    'LOWER(${insensitivePlaceholder(op.value, op.key)})');
                 break;
               }
               conditions.add('$columnName = ${_placeholder(paramIndex++)}');
@@ -2476,8 +2477,8 @@ RETURNING *
               break;
             case 'not':
               if (insensitive && op.value != null) {
-                conditions.add('$columnName NOT ILIKE '
-                    '${insensitivePlaceholder(op.value, op.key)}');
+                conditions.add('LOWER($columnName) != '
+                    'LOWER(${insensitivePlaceholder(op.value, op.key)})');
                 break;
               }
               conditions.add('$columnName != ${_placeholder(paramIndex++)}');
@@ -2649,8 +2650,8 @@ RETURNING *
             case 'equalsOrNull':
               // Generates: (field = value OR field IS NULL)
               if (insensitive && op.value != null) {
-                conditions.add('($columnName ILIKE '
-                    '${insensitivePlaceholder(op.value, op.key)} '
+                conditions.add('(LOWER($columnName) = '
+                    'LOWER(${insensitivePlaceholder(op.value, op.key)}) '
                     'OR $columnName IS NULL)');
                 break;
               }

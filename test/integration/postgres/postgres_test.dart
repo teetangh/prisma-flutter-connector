@@ -477,6 +477,65 @@ INSERT INTO "Tag" ("id", "label") VALUES ('t-semi', 'semi;colon;label');
       expect(await ids(insensitive({'contains': 'AD'})), ['u-1', 'u-2']);
       expect(await ids(insensitive({'startsWith': 'CAR'})), ['u-4']);
       expect(await ids(insensitive({'endsWith': 'OB'})), ['u-3']);
+
+      // An insensitive equals / not matches its value literally: `%` and `_`
+      // are ordinary characters (a deliberate difference from Prisma).
+      for (final u in [
+        {'id': 'u-5', 'email': 'a_c@example.com', 'name': 'a_c'},
+        {'id': 'u-6', 'email': 'abc@example.com', 'name': 'abc'},
+        {'id': 'u-7', 'email': 'A_C@example.com', 'name': 'A_C'},
+        {'id': 'u-8', 'email': 'percent@example.com', 'name': '100%'},
+        {'id': 'u-9', 'email': '100x@example.com', 'name': '100x'},
+      ]) {
+        await executor.executeMutation(
+          JsonQueryBuilder()
+              .model('User')
+              .action(QueryAction.create)
+              .data(u)
+              .build(),
+        );
+      }
+      const allButUnderscore = [
+        'u-1',
+        'u-2',
+        'u-3',
+        'u-4',
+        'u-6',
+        'u-8',
+        'u-9'
+      ];
+
+      expect(await ids(insensitive({'equals': 'a_c'})), ['u-5', 'u-7']);
+      expect(await ids(insensitive({'equals': '100%'})), ['u-8']);
+      expect(await ids(insensitive({'not': 'a_c'})), allButUnderscore);
+      expect(await ids(insensitive({'equalsOrNull': 'A_c'})), ['u-5', 'u-7']);
+
+      // equals: X and in: [X] select the same rows, and so do not / notIn.
+      expect(
+        await ids(insensitive({
+          'in': ['a_c']
+        })),
+        ['u-5', 'u-7'],
+      );
+      expect(
+        await ids(insensitive({
+          'in': ['100%']
+        })),
+        ['u-8'],
+      );
+      expect(
+        await ids(insensitive({
+          'notIn': ['a_c']
+        })),
+        allButUnderscore,
+      );
+
+      // contains / startsWith / endsWith are unchanged: their value is part
+      // of a pattern, so `_` in it still matches any character.
+      expect(
+        await ids(insensitive({'contains': 'a_c'})),
+        ['u-5', 'u-6', 'u-7'],
+      );
     });
 
     test('should round-trip JSON fields via jsonEncode and filter by JSON path',

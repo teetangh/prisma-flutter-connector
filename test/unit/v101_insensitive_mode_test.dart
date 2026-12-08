@@ -2,6 +2,10 @@
 /// to every operator on PostgreSQL and Supabase, as it does in Prisma. It used
 /// to reach `contains` / `startsWith` / `endsWith` only, and only through the
 /// generated `StringFilter`; `equals` and the rest compared case-sensitively.
+///
+/// One deliberate difference from Prisma: an insensitive `equals` / `not`
+/// matches its value literally and ignores only case. Prisma builds
+/// `(NOT) ILIKE` for them, which makes `%` and `_` in the value wildcards.
 library;
 
 import 'package:prisma_flutter_connector/src/generator/cb_filter_types_generator.dart';
@@ -15,7 +19,7 @@ import 'package:prisma_flutter_connector/src/runtime/schema/schema_registry.dart
 import 'package:test/test.dart';
 
 /// One operator of a String filter: the filter without a mode, the predicate
-/// it compiles to without a mode, the predicate Prisma builds for
+/// it compiles to without a mode, the predicate it compiles to with
 /// `mode: insensitive` on PostgreSQL, and the bound parameters (the same in
 /// both modes).
 class _Case {
@@ -30,8 +34,10 @@ class _Case {
 }
 
 const _cases = <_Case>[
-  _Case({'equals': 'Ada'}, '"name" = \$1', '"name" ILIKE \$1', ['Ada']),
-  _Case({'not': 'Ada'}, '"name" != \$1', '"name" NOT ILIKE \$1', ['Ada']),
+  _Case(
+      {'equals': 'Ada'}, '"name" = \$1', 'LOWER("name") = LOWER(\$1)', ['Ada']),
+  _Case(
+      {'not': 'Ada'}, '"name" != \$1', 'LOWER("name") != LOWER(\$1)', ['Ada']),
   _Case(
     {
       'in': ['Ada', 'Bob']
@@ -61,7 +67,7 @@ const _cases = <_Case>[
   _Case(
     {'equalsOrNull': 'Ada'},
     '("name" = \$1 OR "name" IS NULL)',
-    '("name" ILIKE \$1 OR "name" IS NULL)',
+    '(LOWER("name") = LOWER(\$1) OR "name" IS NULL)',
     ['Ada'],
   ),
   _Case(
@@ -131,7 +137,7 @@ void main() {
         final result = findMany({
           'name': {'mode': 'insensitive', 'equals': 'Ada'}
         });
-        expect(result.sql, '$select"name" ILIKE \$1');
+        expect(result.sql, '${select}LOWER("name") = LOWER(\$1)');
         expect(result.args, ['Ada']);
       });
 
@@ -142,7 +148,7 @@ void main() {
         expect(
           result.sql,
           '${select}LOWER("name") >= LOWER(\$1) AND '
-          'LOWER("name") < LOWER(\$2) AND "name" NOT ILIKE \$3',
+          'LOWER("name") < LOWER(\$2) AND LOWER("name") != LOWER(\$3)',
         );
         expect(result.args, ['a', 'n', 'Bob']);
       });
@@ -152,7 +158,8 @@ void main() {
           'name': {'equals': 'Ada', 'mode': 'insensitive'},
           'email': {'equals': 'Ada@Example.com'},
         });
-        expect(result.sql, '$select"name" ILIKE \$1 AND "email" = \$2');
+        expect(result.sql,
+            '${select}LOWER("name") = LOWER(\$1) AND "email" = \$2');
         expect(result.args, ['Ada', 'Ada@Example.com']);
       });
 
@@ -174,7 +181,7 @@ void main() {
         });
         expect(
           result.sql,
-          '$select(("name" ILIKE \$1) OR '
+          '$select((LOWER("name") = LOWER(\$1)) OR '
           '(NOT (LOWER("email") IN (LOWER(\$2)))))',
         );
         expect(result.args, ['Ada', 'A@x.io']);
@@ -189,7 +196,8 @@ void main() {
             .action(QueryAction.deleteMany)
             .where(where)
             .build());
-        expect(deleteMany.sql, 'DELETE FROM "User" WHERE "name" ILIKE \$1');
+        expect(deleteMany.sql,
+            'DELETE FROM "User" WHERE LOWER("name") = LOWER(\$1)');
         expect(deleteMany.args, ['Ada']);
 
         final updateMany = compiler.compile(JsonQueryBuilder()
@@ -197,7 +205,7 @@ void main() {
             .action(QueryAction.updateMany)
             .where(where)
             .data({'active': false}).build());
-        expect(updateMany.sql, contains('WHERE "name" ILIKE \$2'));
+        expect(updateMany.sql, contains('WHERE LOWER("name") = LOWER(\$2)'));
         expect(updateMany.args, [false, 'Ada']);
 
         final count = compiler.compile(JsonQueryBuilder()
@@ -205,7 +213,7 @@ void main() {
             .action(QueryAction.count)
             .where(where)
             .build());
-        expect(count.sql, endsWith('WHERE "name" ILIKE \$1'));
+        expect(count.sql, endsWith('WHERE LOWER("name") = LOWER(\$1)'));
         expect(count.args, ['Ada']);
       });
 
@@ -239,7 +247,7 @@ void main() {
             },
           ).build(),
         );
-        expect(result.sql, contains('"title" ILIKE \$1'));
+        expect(result.sql, contains('LOWER("title") = LOWER(\$1)'));
         expect(result.sql, isNot(contains('"title" = ')));
         expect(result.args, ['Hello']);
       });
@@ -259,9 +267,110 @@ void main() {
             ),
           }).build(),
         );
-        expect(result.sql, contains('"status" ILIKE \$1'));
+        expect(result.sql, contains('LOWER("status") = LOWER(\$1)'));
         expect(result.sql, isNot(contains('"status" = ')));
         expect(result.args, ['Draft']);
+      });
+
+      // Deliberately not what Prisma does: its (NOT) ILIKE treats `%` and `_`
+      // in the value as wildcards. Here the value is compared as it is.
+      test('equals and not match literally: no ILIKE, the value is bound as is',
+          () {
+        for (final value in ['a_c', '100%', r'a\c']) {
+          final equals = findMany({
+            'name': {'equals': value, 'mode': 'insensitive'}
+          });
+          expect(equals.sql, '${select}LOWER("name") = LOWER(\$1)');
+          expect(equals.args, [value]);
+          expect(equals.argTypes, [ArgType.string]);
+
+          final not = findMany({
+            'name': {'not': value, 'mode': 'insensitive'}
+          });
+          expect(not.sql, '${select}LOWER("name") != LOWER(\$1)');
+          expect(not.args, [value]);
+          expect(not.argTypes, [ArgType.string]);
+
+          final equalsOrNull = findMany({
+            'name': {'equalsOrNull': value, 'mode': 'insensitive'}
+          });
+          expect(equalsOrNull.sql,
+              '$select(LOWER("name") = LOWER(\$1) OR "name" IS NULL)');
+          expect(equalsOrNull.args, [value]);
+
+          final computed = compiler.compile(
+            JsonQueryBuilder()
+                .model('Author')
+                .action(QueryAction.findMany)
+                .computed({
+              'drafts': ComputedField.count(
+                from: 'Post',
+                where: {
+                  'status': {'equals': value, 'mode': 'insensitive'},
+                },
+              ),
+            }).build(),
+          );
+          expect(computed.sql, contains('LOWER("status") = LOWER(\$1)'));
+          expect(computed.args, [value]);
+
+          for (final result in [equals, not, equalsOrNull, computed]) {
+            expect(result.sql, isNot(contains('LIKE')), reason: value);
+            expect(result.sql, isNot(contains('ESCAPE')), reason: value);
+          }
+        }
+      });
+
+      test(
+          'equals: X and in: [X] compare the same way, so select the same rows',
+          () {
+        for (final value in ['Ada', 'a_c', '100%', r'a\c']) {
+          final equals = findMany({
+            'name': {'equals': value, 'mode': 'insensitive'}
+          });
+          final inList = findMany({
+            'name': {
+              'in': [value],
+              'mode': 'insensitive'
+            }
+          });
+          expect(equals.sql, '${select}LOWER("name") = LOWER(\$1)');
+          expect(inList.sql, '${select}LOWER("name") IN (LOWER(\$1))');
+          expect(inList.args, equals.args);
+          expect(inList.argTypes, equals.argTypes);
+
+          final not = findMany({
+            'name': {'not': value, 'mode': 'insensitive'}
+          });
+          final notIn = findMany({
+            'name': {
+              'notIn': [value],
+              'mode': 'insensitive'
+            }
+          });
+          expect(not.sql, '${select}LOWER("name") != LOWER(\$1)');
+          expect(notIn.sql, '${select}LOWER("name") NOT IN (LOWER(\$1))');
+          expect(notIn.args, not.args);
+          expect(notIn.argTypes, not.argTypes);
+        }
+      });
+
+      // Unchanged from 1.0.0, and the same as in Prisma: these three build a
+      // LIKE pattern around the value, so a `%` or `_` in it is a wildcard.
+      test('contains, startsWith and endsWith still take a pattern', () {
+        final result = findMany({
+          'name': {
+            'contains': 'a_c',
+            'startsWith': '100%',
+            'endsWith': r'a\c',
+            'mode': 'insensitive',
+          }
+        });
+        expect(
+          result.sql,
+          '$select"name" ILIKE \$1 AND "name" ILIKE \$2 AND "name" ILIKE \$3',
+        );
+        expect(result.args, ['%a_c%', '100%%', r'%a\c']);
       });
 
       test('values are bound, never written into the statement', () {
@@ -385,7 +494,8 @@ void main() {
         final result = findMany({
           'name': {'isNotNull': true, 'equals': 'Ada', 'mode': 'insensitive'}
         });
-        expect(result.sql, '$select"name" IS NOT NULL AND "name" ILIKE \$1');
+        expect(result.sql,
+            '$select"name" IS NOT NULL AND LOWER("name") = LOWER(\$1)');
         expect(result.args, ['Ada']);
       });
 
