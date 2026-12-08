@@ -67,6 +67,10 @@ after upgrading (`dart run prisma_flutter_connector:generate ...`, then
 - **Sort direction is no longer guessed.** Any value other than `'desc'` used
   to sort ascending silently, including `'DESC'` and a `SortOrder.desc` enum
   passed in a raw map. Those now sort descending, and unknown values throw.
+- **`mode: 'insensitive'` applies to every operator of a String filter** on
+  PostgreSQL and Supabase (`equals`, `not`, `in`, `notIn`, `lt`/`lte`/`gt`/`gte`
+  as well as `contains`/`startsWith`/`endsWith`), with the SQL Prisma builds;
+  it was dropped for all but the last three. Regenerate the client.
 
 ### Added
 - `InvalidWhereUniqueException` (a `RequiredFieldException`, code `P2012`)

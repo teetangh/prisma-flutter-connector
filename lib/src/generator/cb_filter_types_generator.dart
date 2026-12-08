@@ -40,27 +40,25 @@ class CbFilterTypesGenerator {
           _p('String?', 'lte'),
           _p('String?', 'gt'),
           _p('String?', 'gte'),
-          // 'insensitive' → case-insensitive contains/startsWith/endsWith.
+          // 'insensitive' → case-insensitive operators (PostgreSQL/Supabase).
           _p('String?', 'mode'),
         ],
-        // When mode is set, wrap the string-search operators as
-        // {value, mode} so the compiler emits ILIKE (matches Prisma).
+        // The mode is written beside the operators, as in Prisma, and the
+        // compiler applies it to every one of them.
         toJsonBodyOverride: '''
-          String? m = mode;
-          Object? wrap(String? v) =>
-              (v != null && m != null) ? <String, dynamic>{'value': v, 'mode': m} : v;
           return <String, dynamic>{
             if (equals != null) 'equals': equals,
             if (not != null) 'not': not,
             if (in_ != null) 'in': in_,
             if (notIn != null) 'notIn': notIn,
-            if (contains != null) 'contains': wrap(contains),
-            if (startsWith != null) 'startsWith': wrap(startsWith),
-            if (endsWith != null) 'endsWith': wrap(endsWith),
+            if (contains != null) 'contains': contains,
+            if (startsWith != null) 'startsWith': startsWith,
+            if (endsWith != null) 'endsWith': endsWith,
             if (lt != null) 'lt': lt,
             if (lte != null) 'lte': lte,
             if (gt != null) 'gt': gt,
             if (gte != null) 'gte': gte,
+            if (mode != null) 'mode': mode,
             if (isNull == true) 'isNull': true,
             if (isNull == false) 'isNotNull': true,
           };

@@ -407,6 +407,78 @@ INSERT INTO "Tag" ("id", "label") VALUES ('t-semi', 'semi;colon;label');
       expect(filtered[1]['name'], equals('Charlie'));
     });
 
+    test('should apply mode: insensitive to every string operator', () async {
+      if (!usingLivePostgres) {
+        markTestSkipped('Needs a live PostgreSQL: the in-memory fallback does '
+            'not evaluate ILIKE or LOWER().');
+        return;
+      }
+
+      for (final u in [
+        {'id': 'u-1', 'email': 'ada@example.com', 'name': 'Ada'},
+        {'id': 'u-2', 'email': 'ADA@EXAMPLE.COM', 'name': 'ADA'},
+        {'id': 'u-3', 'email': 'bob@example.com', 'name': 'bob'},
+        {'id': 'u-4', 'email': 'carol@example.com', 'name': 'Carol'},
+      ]) {
+        await executor.executeMutation(
+          JsonQueryBuilder()
+              .model('User')
+              .action(QueryAction.create)
+              .data(u)
+              .build(),
+        );
+      }
+
+      Future<List<Object?>> ids(Map<String, dynamic> nameFilter) async {
+        final rows = await executor.executeQueryAsMaps(
+          JsonQueryBuilder()
+              .model('User')
+              .action(QueryAction.findMany)
+              .where({'name': nameFilter}).orderBy({'id': 'asc'}).build(),
+        );
+        return [for (final row in rows) row['id']];
+      }
+
+      // Without the mode (or with mode: default) the comparison is exact.
+      expect(await ids({'equals': 'ada'}), isEmpty);
+      expect(await ids({'equals': 'ada', 'mode': 'default'}), isEmpty);
+      expect(await ids({'equals': 'Ada'}), ['u-1']);
+      expect(
+        await ids({
+          'in': ['ADA', 'BOB']
+        }),
+        ['u-2'],
+      );
+
+      Map<String, dynamic> insensitive(Map<String, dynamic> filter) =>
+          {...filter, 'mode': 'insensitive'};
+
+      expect(await ids(insensitive({'equals': 'ada'})), ['u-1', 'u-2']);
+      expect(await ids(insensitive({'not': 'ada'})), ['u-3', 'u-4']);
+      expect(
+        await ids(insensitive({
+          'in': ['ADA', 'BOB']
+        })),
+        ['u-1', 'u-2', 'u-3'],
+      );
+      expect(
+        await ids(insensitive({
+          'notIn': ['ADA', 'BOB']
+        })),
+        ['u-4'],
+      );
+      expect(await ids(insensitive({'gt': 'ADA'})), ['u-3', 'u-4']);
+      expect(
+        await ids(insensitive({'gte': 'ADA'})),
+        ['u-1', 'u-2', 'u-3', 'u-4'],
+      );
+      expect(await ids(insensitive({'lt': 'BOB'})), ['u-1', 'u-2']);
+      expect(await ids(insensitive({'lte': 'BOB'})), ['u-1', 'u-2', 'u-3']);
+      expect(await ids(insensitive({'contains': 'AD'})), ['u-1', 'u-2']);
+      expect(await ids(insensitive({'startsWith': 'CAR'})), ['u-4']);
+      expect(await ids(insensitive({'endsWith': 'OB'})), ['u-3']);
+    });
+
     test('should round-trip JSON fields via jsonEncode and filter by JSON path',
         () async {
       final metaPayload = {

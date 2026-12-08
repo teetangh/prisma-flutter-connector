@@ -461,6 +461,11 @@ class PrismaValue {
 }
 
 /// Filter operators for WHERE clauses.
+///
+/// A String filter can carry Prisma's `mode` beside its operators, for example
+/// `{'equals': 'ada', 'mode': 'insensitive'}`. On PostgreSQL and Supabase
+/// every operator of that filter then ignores case; on SQLite and MySQL the
+/// mode changes nothing and the column's collation decides.
 class FilterOperators {
   static Map<String, dynamic> equals(dynamic value) => {'equals': value};
   static Map<String, dynamic> not(dynamic value) => {'not': value};

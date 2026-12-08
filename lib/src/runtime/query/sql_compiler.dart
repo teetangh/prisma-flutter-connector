@@ -2074,8 +2074,15 @@ RETURNING *
         } else if (value.containsKey('equals')) {
           // Handle equals operator with parameterized values
           final eqValue = value['equals'];
+          final insensitive = _insensitiveMode(value, field);
           if (eqValue == null) {
             conditions.add('${_quoteIdentifier(field)} IS NULL');
+          } else if (insensitive) {
+            args.add(_insensitiveOperand(eqValue, field, 'equals'));
+            argTypes.add(ArgType.string);
+            final paramIndex = startParamIndex + args.length - 1;
+            conditions.add(
+                '${_quoteIdentifier(field)} ILIKE ${_placeholder(paramIndex)}');
           } else {
             args.add(eqValue);
             argTypes.add(_inferArgType(eqValue));
@@ -2153,8 +2160,9 @@ RETURNING *
     Map<String, dynamic> value,
     String? modelName,
   ) {
+    // `mode` is not an operator: it qualifies the operators beside it.
     final unknownOperators = value.keys
-        .where((key) => !_knownScalarOperators.contains(key))
+        .where((key) => key != 'mode' && !_knownScalarOperators.contains(key))
         .toList();
 
     if (unknownOperators.isNotEmpty) {
@@ -2166,6 +2174,70 @@ RETURNING *
         'If "$field" is a relation, use FilterOperators.some(), every(), or none().',
       );
     }
+
+    if (value['mode'] != null) {
+      final listOperators =
+          value.keys.where(_scalarListOperators.contains).toList();
+      if (listOperators.isNotEmpty) {
+        final modelInfo = modelName != null ? ' on model "$modelName"' : '';
+        throw ArgumentError(
+          '"mode" cannot be combined with "${listOperators.join('", "')}" '
+          'for field "$field"$modelInfo: it applies to the operators of a '
+          'String filter, and scalar-list operators have no case-insensitive '
+          'form.',
+        );
+      }
+    }
+  }
+
+  /// Operators of a scalar-list (array column) filter.
+  static const _scalarListOperators = {'has', 'hasEvery', 'hasSome', 'isEmpty'};
+
+  /// Whether `mode: 'insensitive'` changes the SQL on this provider.
+  ///
+  /// Prisma offers `mode` on PostgreSQL only among the SQL databases. On
+  /// SQLite and MySQL the mode is accepted and the statement is the same as
+  /// without it, so case sensitivity is whatever the column's collation gives.
+  bool _supportsInsensitiveMode() {
+    return provider == 'postgresql' || provider == 'supabase';
+  }
+
+  /// Read Prisma's `mode` key of a scalar filter (`{equals: 'Ada', mode:
+  /// 'insensitive'}`): true when the operators beside it must ignore case in
+  /// the SQL of this provider.
+  ///
+  /// Accepts `'default'` / `'insensitive'`, or an enum with one of those
+  /// names; a missing or null mode is `'default'`. Anything else throws
+  /// [InvalidFieldValueException] on every provider instead of being silently
+  /// treated as case-sensitive.
+  bool _insensitiveMode(Map<String, dynamic> filter, String field) {
+    final mode = filter['mode'];
+    if (mode == null) return false;
+    final raw = mode is Enum ? mode.name : mode;
+    if (raw == 'insensitive') return _supportsInsensitiveMode();
+    if (raw == 'default') return false;
+    throw InvalidFieldValueException(
+      'Invalid filter mode for "$field": expected "default" or '
+      '"insensitive".',
+      field: field,
+      value: mode,
+      expectedType: 'default | insensitive',
+    );
+  }
+
+  /// The operand of a case-insensitive comparison. Only text can be compared
+  /// that way, so any other value throws [InvalidFieldValueException] instead
+  /// of failing in the database. A null is passed through: it compares as it
+  /// does without the mode.
+  String? _insensitiveOperand(Object? value, String field, String operator) {
+    if (value == null || value is String) return value as String?;
+    throw InvalidFieldValueException(
+      'Filter "$operator" on "$field" has mode "insensitive", which applies '
+      'to String values only.',
+      field: field,
+      value: value,
+      expectedType: 'String',
+    );
   }
 
   /// Build WHERE clause from conditions.
@@ -2363,15 +2435,51 @@ RETURNING *
         // This catches invalid patterns early instead of generating bad SQL
         _validateScalarFilterOperators(field, value, modelName);
 
+        // Prisma's `mode: 'insensitive'` sits beside the operators and applies
+        // to all of them. The SQL below is what Prisma builds on PostgreSQL:
+        // (NOT) ILIKE for equals / not and the pattern operators, LOWER() on
+        // both sides for in / notIn and the comparisons. As in Prisma, the
+        // operand of equals / not is then an ILIKE pattern, so `%` and `_` in
+        // it are wildcards.
+        final insensitive = _insensitiveMode(value, field);
+        String insensitivePlaceholder(Object? operand, String operator) {
+          values.add(_insensitiveOperand(operand, field, operator));
+          types.add(operand == null ? ArgType.unknown : ArgType.string);
+          return _placeholder(paramIndex++);
+        }
+
+        String insensitiveIn(List<dynamic> list, String operator,
+            {bool negated = false}) {
+          final lowered = [
+            for (final element in list)
+              'LOWER(${insensitivePlaceholder(element, operator)})',
+          ];
+          return 'LOWER($columnName) ${negated ? 'NOT IN' : 'IN'} '
+              '(${lowered.join(', ')})';
+        }
+
         // Filter operators
         for (final op in value.entries) {
           switch (op.key) {
+            case 'mode':
+              // Read above; qualifies the other keys.
+              break;
             case 'equals':
+              if (insensitive && op.value != null) {
+                conditions.add('$columnName ILIKE '
+                    '${insensitivePlaceholder(op.value, op.key)}');
+                break;
+              }
               conditions.add('$columnName = ${_placeholder(paramIndex++)}');
               values.add(op.value);
               types.add(_inferArgType(op.value));
               break;
             case 'not':
+              if (insensitive && op.value != null) {
+                conditions.add('$columnName NOT ILIKE '
+                    '${insensitivePlaceholder(op.value, op.key)}');
+                break;
+              }
               conditions.add('$columnName != ${_placeholder(paramIndex++)}');
               values.add(op.value);
               types.add(_inferArgType(op.value));
@@ -2381,6 +2489,10 @@ RETURNING *
               if (list.isEmpty) {
                 // `IN ()` is a syntax error; an empty list matches no row.
                 conditions.add('(1=0)');
+                break;
+              }
+              if (insensitive) {
+                conditions.add(insensitiveIn(list, op.key));
                 break;
               }
               final placeholders =
@@ -2396,6 +2508,10 @@ RETURNING *
                 conditions.add('(1=1)');
                 break;
               }
+              if (insensitive) {
+                conditions.add(insensitiveIn(list, op.key, negated: true));
+                break;
+              }
               final placeholders =
                   List.generate(list.length, (_) => _placeholder(paramIndex++));
               conditions.add('$columnName NOT IN (${placeholders.join(', ')})');
@@ -2403,33 +2519,35 @@ RETURNING *
               types.addAll(list.map(_inferArgType));
               break;
             case 'lt':
-              conditions.add('$columnName < ${_placeholder(paramIndex++)}');
-              values.add(op.value);
-              types.add(_inferArgType(op.value));
-              break;
             case 'lte':
-              conditions.add('$columnName <= ${_placeholder(paramIndex++)}');
-              values.add(op.value);
-              types.add(_inferArgType(op.value));
-              break;
             case 'gt':
-              conditions.add('$columnName > ${_placeholder(paramIndex++)}');
-              values.add(op.value);
-              types.add(_inferArgType(op.value));
-              break;
             case 'gte':
-              conditions.add('$columnName >= ${_placeholder(paramIndex++)}');
+              const comparisons = {
+                'lt': '<',
+                'lte': '<=',
+                'gt': '>',
+                'gte': '>=',
+              };
+              final comparison = comparisons[op.key];
+              if (insensitive && op.value != null) {
+                conditions.add('LOWER($columnName) $comparison '
+                    'LOWER(${insensitivePlaceholder(op.value, op.key)})');
+                break;
+              }
+              conditions
+                  .add('$columnName $comparison ${_placeholder(paramIndex++)}');
               values.add(op.value);
               types.add(_inferArgType(op.value));
               break;
             case 'contains':
-              // Support mode: 'insensitive' for case-insensitive search
+              // Case-insensitive with the filter's `mode`, or with the
+              // per-operator form `{value: ..., mode: 'insensitive'}`.
               final containsInsensitive =
                   op.value is Map && op.value['mode'] == 'insensitive';
               final containsValue =
                   op.value is Map ? op.value['value'] : op.value;
-              final containsOp = containsInsensitive &&
-                      (provider == 'postgresql' || provider == 'supabase')
+              final containsOp = insensitive ||
+                      containsInsensitive && _supportsInsensitiveMode()
                   ? 'ILIKE'
                   : 'LIKE';
               conditions
@@ -2438,13 +2556,14 @@ RETURNING *
               types.add(ArgType.string);
               break;
             case 'startsWith':
-              // Support mode: 'insensitive' for case-insensitive search
+              // Case-insensitive with the filter's `mode`, or with the
+              // per-operator form `{value: ..., mode: 'insensitive'}`.
               final startsWithInsensitive =
                   op.value is Map && op.value['mode'] == 'insensitive';
               final startsWithValue =
                   op.value is Map ? op.value['value'] : op.value;
-              final startsWithOp = startsWithInsensitive &&
-                      (provider == 'postgresql' || provider == 'supabase')
+              final startsWithOp = insensitive ||
+                      startsWithInsensitive && _supportsInsensitiveMode()
                   ? 'ILIKE'
                   : 'LIKE';
               conditions.add(
@@ -2453,13 +2572,14 @@ RETURNING *
               types.add(ArgType.string);
               break;
             case 'endsWith':
-              // Support mode: 'insensitive' for case-insensitive search
+              // Case-insensitive with the filter's `mode`, or with the
+              // per-operator form `{value: ..., mode: 'insensitive'}`.
               final endsWithInsensitive =
                   op.value is Map && op.value['mode'] == 'insensitive';
               final endsWithValue =
                   op.value is Map ? op.value['value'] : op.value;
-              final endsWithOp = endsWithInsensitive &&
-                      (provider == 'postgresql' || provider == 'supabase')
+              final endsWithOp = insensitive ||
+                      endsWithInsensitive && _supportsInsensitiveMode()
                   ? 'ILIKE'
                   : 'LIKE';
               conditions
@@ -2487,6 +2607,10 @@ RETURNING *
               if (notInOrNullList.isEmpty) {
                 // Empty list means always true (nothing to exclude)
                 conditions.add('(1=1)');
+              } else if (insensitive) {
+                final notIn =
+                    insensitiveIn(notInOrNullList, op.key, negated: true);
+                conditions.add('($notIn OR $columnName IS NULL)');
               } else {
                 final placeholders = List.generate(
                   notInOrNullList.length,
@@ -2506,6 +2630,9 @@ RETURNING *
               if (inOrNullList.isEmpty) {
                 // Empty list means only NULL matches
                 conditions.add('$columnName IS NULL');
+              } else if (insensitive) {
+                final inList = insensitiveIn(inOrNullList, op.key);
+                conditions.add('($inList OR $columnName IS NULL)');
               } else {
                 final placeholders = List.generate(
                   inOrNullList.length,
@@ -2521,6 +2648,12 @@ RETURNING *
 
             case 'equalsOrNull':
               // Generates: (field = value OR field IS NULL)
+              if (insensitive && op.value != null) {
+                conditions.add('($columnName ILIKE '
+                    '${insensitivePlaceholder(op.value, op.key)} '
+                    'OR $columnName IS NULL)');
+                break;
+              }
               conditions.add(
                 '($columnName = ${_placeholder(paramIndex++)} OR $columnName IS NULL)',
               );
