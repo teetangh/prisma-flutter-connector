@@ -462,13 +462,14 @@ void main() {
         expect(result.args, ['Ada']);
       });
 
-      test('a mode with no operator adds no predicate', () {
-        final result = findMany({
-          'name': {'mode': 'insensitive'},
-          'email': 'ada@example.com',
-        });
-        expect(result.sql, '$select"email" = \$1');
-        expect(result.args, ['ada@example.com']);
+      test('a mode with no operator is refused', () {
+        expect(
+          () => findMany({
+            'name': {'mode': 'insensitive'},
+            'email': 'ada@example.com',
+          }),
+          throwsA(isA<EmptyFilterException>()),
+        );
       });
 
       test('a mode on a list operator throws: there is nothing to apply', () {

@@ -365,6 +365,41 @@ class InvalidWhereUniqueException extends RequiredFieldException {
   String toString() => 'InvalidWhereUniqueException [$code]: $message';
 }
 
+/// A `where` holds a filter that compiles to no condition.
+///
+/// `StringFilter(equals: maybeNull)` with a null value, an empty `AND` or
+/// `OR` list and a relation filter without an operator are examples. Dropping
+/// such a filter would widen the query, up to every row, so it is refused
+/// before anything is sent to the database. A `where` with no filters set is
+/// valid and means every row.
+class EmptyFilterException extends RequiredFieldException {
+  const EmptyFilterException(
+    super.message, {
+    super.code = 'P2012',
+    super.originalError,
+    super.context,
+    super.model,
+    super.field,
+  });
+
+  /// Build the standard message for the filter on [field] of [model].
+  factory EmptyFilterException.forFilter(String field, {String? model}) {
+    final target = model == null ? '"$field"' : '"$field" on model "$model"';
+    return EmptyFilterException(
+      'The filter $target compiles to no condition, usually because its value '
+      'is null. Refusing to run the query because dropping the filter would '
+      'match rows it was meant to exclude. Check for null before building the '
+      'filter, leave the filter out to match every row on purpose, or use '
+      '`isNull: true` to match NULL.',
+      model: model,
+      field: field,
+    );
+  }
+
+  @override
+  String toString() => 'EmptyFilterException [$code]: $message';
+}
+
 /// Related record not found.
 ///
 /// Thrown when trying to connect/disconnect a relation to a non-existent record.

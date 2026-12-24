@@ -4,6 +4,61 @@ All notable changes to the Prisma Flutter Connector.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-24
+
+A fix for one serious defect: a filter whose value was null matched every
+row. **Upgrade, then regenerate your client**
+(`dart run prisma_flutter_connector:generate ...`, then `build_runner`): the
+main case is protected only in a regenerated client.
+
+### Security
+- **A filter that compiles to no condition is refused.** The generated client
+  dropped a filter with no value set, so this call deleted the whole table
+  when `maybeNull` was null:
+
+  ```dart
+  await prisma.plant.deleteMany(
+    where: PlantWhereInput(nurseryId: StringFilter(equals: maybeNull)),
+  );
+  ```
+
+  It now throws `EmptyFilterException` before anything is sent to the
+  database. The rule covers `deleteMany`, `updateMany`, `findMany`,
+  `findFirst`, `count`, `aggregate`, `groupBy` and the projected finders, and
+  applies to each filter by itself, also when other filters in the same
+  `where` are set. Refused are:
+  - a scalar filter with no value, or with only a `mode`;
+  - an empty `AND` or `OR` list, and an `AND`, `OR` or `NOT` entry with no
+    filters set;
+  - a relation filter without an operator, and a filter with no value inside
+    `some`, `every`, `none`, `is` or `isNot`;
+  - in hand-written queries (`JsonQueryBuilder`): a null `hasEvery`, `some`,
+    `every` or `none`; a JSON `path` without an operator; a `relationPath`
+    that is not a registered relation; and a computed-field filter other than
+    a value, `equals` or `FieldRef`.
+
+### Added
+- `EmptyFilterException` (a `RequiredFieldException`, code `P2012`) with
+  `model` and `field`.
+
+### Upgrade notes
+- **What protects whom.** With 1.0.2 installed and the client *not*
+  regenerated, only cases that reach the runtime are refused: a `mode` without
+  a value, filters nested in `AND`, `OR`, `NOT` or a relation filter, and
+  hand-written queries. A top-level `StringFilter(equals: null)`, an empty
+  top-level `AND` or `OR` list and a relation filter without an operator are
+  dropped by the old generated code before the runtime sees them. Regenerate
+  to be protected from those.
+- **Code that relied on a null value meaning "no filter" now throws**, in
+  reads as well as writes. Leave the filter out instead:
+  `species: species == null ? null : StringFilter(equals: species)`.
+- A list built at run time and passed to `AND` or `OR` must not be empty; pass
+  `null` when there is nothing to add.
+- A `where` with no filters set, such as `PlantWhereInput()`, still means every
+  row. `some: PlantWhereInput()` still means any related row, and `in_: []` and
+  `notIn: []` still match no row and every row.
+- To match rows whose column is NULL, use `StringFilter(isNull: true)`.
+
 ## [1.0.1] - 2026-12-01
 
 The last feature release of the 1.x line; from here it receives fixes for

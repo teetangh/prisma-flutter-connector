@@ -965,68 +965,21 @@ $mutationBlock
       return json;
     """));
 
+  /// `_whereToJson(where)` keeps a filter with no value set as `{}`, so the
+  /// SQL compiler can tell it from a filter that was left out and refuse it.
   Method _whereToJson(String m) => Method((b) => b
     ..name = '_whereToJson'
-    ..docs.add('/// Convert WhereInput to JSON for JsonQueryBuilder')
+    ..docs.addAll([
+      '/// Convert WhereInput to JSON for JsonQueryBuilder.',
+      '///',
+      '/// A filter with no value set stays in the result: the query then',
+      '/// throws [EmptyFilterException] instead of running without it.',
+    ])
     ..returns = refer('Map<String, dynamic>')
     ..requiredParameters.add(Parameter((p) => p
       ..name = 'where'
       ..type = refer('${m}WhereInput')))
-    ..body = Code('''
-      final json = where.toJson();
-      final result = <String, dynamic>{};
-
-      for (final entry in json.entries) {
-        if (entry.value == null) continue;
-
-        if (entry.key == 'AND' || entry.key == 'OR') {
-          final list = entry.value as List?;
-          if (list != null && list.isNotEmpty) {
-            result[entry.key] = list.map((item) {
-              if (item is Map) return item;
-              return (item as ${m}WhereInput).toJson();
-            }).toList();
-          }
-        } else if (entry.key == 'NOT') {
-          final not = entry.value;
-          if (not is Map) {
-            result[entry.key] = not;
-          } else if (not is ${m}WhereInput) {
-            result[entry.key] = not.toJson();
-          }
-        } else {
-          if (entry.value is Map) {
-            final filterMap = entry.value as Map;
-            final cleanedFilter = <String, dynamic>{};
-            for (final filterEntry in filterMap.entries) {
-              if (filterEntry.value != null) {
-                cleanedFilter[filterEntry.key.toString()] = filterEntry.value;
-              }
-            }
-            if (cleanedFilter.isNotEmpty) {
-              result[entry.key] = cleanedFilter;
-            }
-          } else {
-            try {
-              final serialized = (entry.value as dynamic).toJson();
-              if (serialized is Map) {
-                final cleaned = <String, dynamic>{};
-                for (final e in serialized.entries) {
-                  if (e.value != null) cleaned[e.key.toString()] = e.value;
-                }
-                if (cleaned.isNotEmpty) result[entry.key] = cleaned;
-              } else {
-                result[entry.key] = entry.value;
-              }
-            } catch (_) {
-              result[entry.key] = entry.value;
-            }
-          }
-        }
-      }
-
-      return result;
-    '''));
+    ..body = Code('return where.toJson();'));
 
   Method _orderByToJson(String m) => Method((b) => b
     ..name = '_orderByToJson'
