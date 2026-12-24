@@ -2,7 +2,7 @@ name: prisma_flutter_connector
 description: >-
   A type-safe, pure-Dart Prisma ORM connector and code generator for Dart and
   Flutter applications with support for PostgreSQL, Supabase, and SQLite.
-version: 1.0.1
+version: 1.0.2
 homepage: https://github.com/teetangh/prisma-flutter-connector
 repository: https://github.com/teetangh/prisma-flutter-connector
 issue_tracker: https://github.com/teetangh/prisma-flutter-connector/issues

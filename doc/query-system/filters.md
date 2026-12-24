@@ -168,6 +168,23 @@ PostWhereInput(
 // WHERE tags && ARRAY['dart', 'flutter']
 ```
 
+## Filters Without a Value
+
+A filter that compiles to no condition throws `EmptyFilterException`, in reads
+and writes, instead of being dropped and matching every row:
+
+```dart
+// species == null -> EmptyFilterException, nothing is deleted
+await prisma.plant.deleteMany(
+  where: PlantWhereInput(species: StringFilter(equals: species)),
+);
+```
+
+- To filter only when there is a value, leave the filter out:
+  `species: species == null ? null : StringFilter(equals: species)`.
+- To match rows whose column is NULL, use `StringFilter(isNull: true)`.
+- To match every row on purpose, pass a `where` with no filters set.
+
 ## Sort Order
 
 ```dart

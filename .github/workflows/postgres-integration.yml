@@ -74,6 +74,9 @@ jobs:
       - name: Run integration tests
         run: dart test test/integration/postgres/postgres_test.dart
 
+      - name: Run generated-client tests
+        run: dart test test/integration/empty_filters/generated_client_test.dart
+
       - name: Upload coverage
         uses: codecov/codecov-action@v3
         if: success()

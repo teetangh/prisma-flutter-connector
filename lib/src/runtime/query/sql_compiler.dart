@@ -2090,9 +2090,13 @@ RETURNING *
             conditions.add(
                 '${_quoteIdentifier(field)} = ${_placeholder(paramIndex)}');
           }
+        } else {
+          throw EmptyFilterException(
+            'The filter "$field" of a computed field compiles to no condition: '
+            'only a value, `equals` and FieldRef are supported there.',
+            field: field,
+          );
         }
-        // For other operators in computed field WHERE, skip for now
-        // (computed fields typically just need FK equality)
       } else {
         // Simple equality with parameterized values
         if (value == null) {
@@ -2246,6 +2250,10 @@ RETURNING *
   /// [parentAlias] is the table alias for the parent in EXISTS subqueries.
   /// [baseAlias] is the table alias for the base table (e.g., 't0') to
   ///   disambiguate column names when JOINs are present.
+  ///
+  /// The clause is empty only when [where] is null or empty. An entry that
+  /// adds no condition throws [EmptyFilterException]: dropping it would widen
+  /// the query, up to every row.
   (String, List<dynamic>, List<ArgType>) _buildWhereClause(
     Map<String, dynamic>? where, {
     int startIndex = 1,
@@ -2262,14 +2270,18 @@ RETURNING *
     final types = <ArgType>[];
     var paramIndex = startIndex;
 
+    Never refuseEmpty(String filter) =>
+        throw EmptyFilterException.forFilter(filter, model: modelName);
+
     for (final entry in where.entries) {
       final field = entry.key;
       final value = entry.value;
 
       // Handle logical operators
       if (field == 'AND') {
+        if (value is! List || value.isEmpty) refuseEmpty(field);
         final subConditions = <String>[];
-        for (final condition in value as List) {
+        for (final condition in value) {
           final (clause, vals, typs) = _buildWhereClause(
             condition as Map<String, dynamic>,
             startIndex: paramIndex,
@@ -2277,6 +2289,7 @@ RETURNING *
             parentAlias: parentAlias,
             baseAlias: baseAlias,
           );
+          if (clause.isEmpty) refuseEmpty(field);
           subConditions.add('($clause)');
           values.addAll(vals);
           types.addAll(typs);
@@ -2287,8 +2300,9 @@ RETURNING *
       }
 
       if (field == 'OR') {
+        if (value is! List || value.isEmpty) refuseEmpty(field);
         final subConditions = <String>[];
-        for (final condition in value as List) {
+        for (final condition in value) {
           final (clause, vals, typs) = _buildWhereClause(
             condition as Map<String, dynamic>,
             startIndex: paramIndex,
@@ -2296,6 +2310,7 @@ RETURNING *
             parentAlias: parentAlias,
             baseAlias: baseAlias,
           );
+          if (clause.isEmpty) refuseEmpty(field);
           subConditions.add('($clause)');
           values.addAll(vals);
           types.addAll(typs);
@@ -2313,6 +2328,7 @@ RETURNING *
           parentAlias: parentAlias,
           baseAlias: baseAlias,
         );
+        if (clause.isEmpty) refuseEmpty(field);
         conditions.add('NOT ($clause)');
         values.addAll(vals);
         types.addAll(typs);
@@ -2324,26 +2340,26 @@ RETURNING *
       // Used with FilterOperators.relationPath() for OR conditions across relation trees
       if (field == '_relationPath' && value is String) {
         final relationWhere = where['_relationWhere'] as Map<String, dynamic>?;
-        if (relationWhere != null && modelName != null) {
-          final (clause, vals, typs) = _buildRelationPathFilter(
-            path: value,
-            where: relationWhere,
-            baseModel: modelName,
-            baseAlias: baseAlias ?? 't0',
-            startIndex: paramIndex,
-          );
-          if (clause.isNotEmpty) {
-            conditions.add(clause);
-            values.addAll(vals);
-            types.addAll(typs);
-            paramIndex += vals.length;
-          }
-        }
+        if (relationWhere == null || modelName == null) refuseEmpty(value);
+        final (clause, vals, typs) = _buildRelationPathFilter(
+          path: value,
+          where: relationWhere,
+          baseModel: modelName,
+          baseAlias: baseAlias ?? 't0',
+          startIndex: paramIndex,
+        );
+        // Empty when a step of the path is not a registered relation.
+        if (clause.isEmpty) refuseEmpty(value);
+        conditions.add(clause);
+        values.addAll(vals);
+        types.addAll(typs);
+        paramIndex += vals.length;
         continue;
       }
 
       // Skip _relationWhere as it's handled with _relationPath
       if (field == '_relationWhere') {
+        if (where['_relationPath'] is! String) refuseEmpty(field);
         continue;
       }
 
@@ -2379,6 +2395,13 @@ RETURNING *
           // Use baseAlias if available, otherwise fall back to parentAlias
           // This ensures relation filters use the correct table alias (e.g., 't0')
           final effectiveParentAlias = baseAlias ?? parentAlias;
+          // Only is / isNot give a null target a meaning. An empty map is
+          // valid for every operator: it means any related record.
+          final isNullTarget = rawCondition == null &&
+              (relOperator == 'is' || relOperator == 'isNot');
+          if (rawCondition is! Map<String, dynamic> && !isNullTarget) {
+            refuseEmpty('$field.$relOperator');
+          }
           final (clause, vals, typs) = _buildRelationFilterClause(
             parentModel: modelName,
             parentAlias: effectiveParentAlias,
@@ -2394,6 +2417,8 @@ RETURNING *
           types.addAll(typs);
           paramIndex += vals.length;
           continue;
+        } else if (relation != null && value.isEmpty) {
+          refuseEmpty(field);
         } else if (relation != null && relOperator == null) {
           // Relation field used without some/every/none operator
           // This is a common mistake that generates invalid SQL
@@ -2422,14 +2447,16 @@ RETURNING *
         if (_isJsonFilter(value)) {
           final (jc, jv, jt) =
               _buildJsonCondition(columnName, value, paramIndex);
-          if (jc.isNotEmpty) {
-            conditions.add(jc);
-            values.addAll(jv);
-            types.addAll(jt);
-            paramIndex += jv.length;
-          }
+          if (jc.isEmpty) refuseEmpty(field);
+          conditions.add(jc);
+          values.addAll(jv);
+          types.addAll(jt);
+          paramIndex += jv.length;
           continue;
         }
+
+        // `mode` alone qualifies operators that are not there.
+        if (value.keys.every((key) => key == 'mode')) refuseEmpty(field);
 
         // Validate that all keys are known operators before processing
         // This catches invalid patterns early instead of generating bad SQL
@@ -2688,7 +2715,8 @@ RETURNING *
               break;
 
             case 'hasEvery':
-              final every = (op.value as List?) ?? const [];
+              if (op.value == null) refuseEmpty(field);
+              final every = op.value as List;
               if (every.isEmpty) {
                 conditions.add('(1=1)'); // contains all of nothing
               } else {
@@ -3355,6 +3383,8 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
       }
     }
 
+    // A `path` alone addresses a value without comparing it.
+    if (parts.isEmpty) return ('', const [], const []);
     final clause = parts.length == 1 ? parts.first : '(${parts.join(' AND ')})';
     return (clause, values, types);
   }
