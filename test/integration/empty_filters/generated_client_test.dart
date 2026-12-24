@@ -6,10 +6,11 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
-/// A filter that compiles to no condition is refused, end to end.
+/// A filter that compiles to no condition is refused, end to end, and so is a
+/// hand-written query with a limit or an operand that cannot be applied.
 ///
 /// Builds a throwaway package, generates a client into it with this checkout's
-/// generator, and runs typed calls against a real database. In-memory SQLite
+/// generator, and runs its calls against a real database. In-memory SQLite
 /// always runs (it needs the system `libsqlite3`); PostgreSQL runs when
 /// `DATABASE_URL` is set. The tables are created in a schema of their own,
 /// which is dropped afterwards.
@@ -117,6 +118,35 @@ void main() {
         expect(outcomes['updateMany by value'], [2, 3, 2]);
         expect(outcomes['findMany AND/OR/NOT'], [1, 3, 0]);
         expect(outcomes['findMany any related row'], [2, 3, 0]);
+      });
+
+      group('hand-written:', () {
+        for (final argument in const ['take', 'skip', 'cursor']) {
+          test('$argument on a bulk write or a count is refused', () {
+            for (final action in const ['deleteMany', 'updateMany', 'count']) {
+              expect(outcomes['$action with $argument'],
+                  ['UnsupportedError', 3, 0]);
+            }
+          });
+        }
+
+        // p2 has no species; p1 and p3 have one.
+        test('a null check that is false means the opposite', () {
+          expect(outcomes['delete isNull false'], [2, 1, 0]);
+          expect(outcomes['delete isNotNull false'], [1, 2, 0]);
+          expect(outcomes['delete NOT isNull false'], [1, 2, 0]);
+          expect(outcomes['computed isNull false'], [
+            [1, 1, 0],
+            3,
+            0
+          ]);
+        });
+
+        test('a null operand is refused', () {
+          for (final operator in const ['isNull', 'contains', 'startsWith']) {
+            expect(outcomes['delete $operator null'], refused);
+          }
+        });
       });
     });
   }
@@ -337,6 +367,64 @@ Future<void> main(List<String> args) async {
       () => prisma.nursery.findMany(
           where: const NurseryWhereInput(
               plants: PlantListRelationFilter(some: PlantWhereInput()))));
+
+  final executor = QueryExecutor(adapter: adapter);
+  JsonQueryBuilder raw(QueryAction action) => JsonQueryBuilder()
+      .model('Plant')
+      .action(action)
+      .where({'stock': 1});
+  final limits = <String, JsonQueryBuilder Function(JsonQueryBuilder)>{
+    'take': (q) => q.take(1),
+    'skip': (q) => q.skip(1),
+    'cursor': (q) => q.cursor({'id': 'p2'}),
+  };
+  for (final MapEntry(key: name, value: limit) in limits.entries) {
+    await attempt(
+        'deleteMany with $name',
+        () => executor
+            .executeMutation(limit(raw(QueryAction.deleteMany)).build()));
+    await attempt(
+        'updateMany with $name',
+        () => executor.executeMutation(
+            limit(raw(QueryAction.updateMany).data({'stock': 0})).build()));
+    await attempt('count with $name',
+        () => executor.executeCount(limit(raw(QueryAction.count)).build()));
+  }
+
+  final filters = <String, Map<String, dynamic>>{
+    'isNull false': {'species': {'isNull': false}},
+    'isNotNull false': {'species': {'isNotNull': false}},
+    'NOT isNull false': {
+      'NOT': {'species': {'isNull': false}}
+    },
+    'isNull null': {'species': {'isNull': null}},
+    'contains null': {'species': {'contains': null}},
+    'startsWith null': {'species': {'startsWith': null}},
+  };
+  for (final MapEntry(key: name, value: where) in filters.entries) {
+    await attempt(
+        'delete $name',
+        () => executor.executeMutation(JsonQueryBuilder()
+            .model('Plant')
+            .action(QueryAction.deleteMany)
+            .where(where)
+            .build()));
+  }
+  List<Object?>? named;
+  await attempt('computed isNull false', () async {
+    final rows = await executor.executeQueryAsMaps(JsonQueryBuilder()
+        .model('Nursery')
+        .action(QueryAction.findMany)
+        .orderBy({'id': 'asc'}).computed({
+      'named': ComputedField.count(from: 'Plant', where: {
+        'nurseryId': const FieldRef('id'),
+        'species': {'isNull': false},
+      })
+    }).build());
+    named = [for (final row in rows) row['named']];
+    return rows.length;
+  });
+  outcomes['computed isNull false']![0] = named;
 
   await close();
   print(jsonEncode(outcomes));

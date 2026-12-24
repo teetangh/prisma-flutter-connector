@@ -6,14 +6,16 @@ All notable changes to the Prisma Flutter Connector.
 
 ## [1.0.2] - 2026-12-24
 
-Fixes for two serious defects: a filter whose value was null matched every
-row, and a relation filter with several operators applied only one of them.
+Fixes queries that read, changed or deleted more rows than they were asked to.
 **Upgrade, then regenerate your client**
 (`dart run prisma_flutter_connector:generate ...`, then `build_runner`): the
-main case of the first defect is protected only in a regenerated client. The
-second is fixed by the upgrade alone.
+most common case, a typed filter whose value is null, is refused only by a
+regenerated client. "Upgrade notes" lists exactly what needs regenerating.
 
 ### Security
+
+In every client:
+
 - **A filter that compiles to no condition is refused.** The generated client
   dropped a filter with no value set, so this call deleted the whole table
   when `maybeNull` was null:
@@ -30,14 +32,11 @@ second is fixed by the upgrade alone.
   applies to each filter by itself, also when other filters in the same
   `where` are set. Refused are:
   - a scalar filter with no value, or with only a `mode`;
+  - a JSON filter with a `path` and no operator;
   - an empty `AND` or `OR` list, and an `AND`, `OR` or `NOT` entry with no
     filters set;
   - a relation filter without an operator, and a filter with no value inside
-    `some`, `every`, `none`, `is` or `isNot`;
-  - in hand-written queries (`JsonQueryBuilder`): a null `hasEvery`, `some`,
-    `every` or `none`; a JSON `path` without an operator; a `relationPath`
-    that is not a registered relation; and a computed-field filter other than
-    a value, `equals` or `FieldRef`.
+    `some`, `every`, `none`, `is` or `isNot`.
 - **A relation filter applies every operator that is set.** `some`, `every`,
   `none`, `is` and `isNot` on one relation are now joined by AND. Only the
   first was applied before, so this call also deleted growers with reserved
@@ -59,14 +58,59 @@ second is fixed by the upgrade alone.
 - **A relation filter nested in itself** (`cuttings` inside `cuttings`)
   compared the inner row with itself instead of with the row one level up, so
   the inner filter matched the wrong rows.
-- **A part of a hand-written filter that was silently ignored is refused**,
-  because ignoring it widened the query:
+
+In hand-written queries (`JsonQueryBuilder`) only:
+
+- **A bulk write no longer ignores a limit.** `deleteMany` with `take(1)`
+  deleted every match. `take`, `skip`, `cursor`, `distinct` and `orderBy` on
+  `deleteMany`, `updateMany`, `delete` and `update` now throw
+  `UnsupportedError` before anything is sent to the database. To limit a
+  write, select the rows first and pass their keys:
+
+  ```dart
+  final rows = await executor.executeQueryAsMaps(JsonQueryBuilder()
+      .model('Plant')
+      .action(QueryAction.findMany)
+      .where({'stock': 0})
+      .orderBy({'id': 'asc'})
+      .take(10)
+      .build());
+  await executor.executeMutation(JsonQueryBuilder()
+      .model('Plant')
+      .action(QueryAction.deleteMany)
+      .where({
+        'id': {'in': [for (final row in rows) row['id']]},
+      })
+      .build());
+  ```
+
+  `count` ignored `take`, `skip`, `cursor` and `distinct` as well, and refuses
+  them in the same way. `orderBy` on `count` stays accepted, because it cannot
+  change the number.
+- **`{'isNull': false}` means `IS NOT NULL`**, and `{'isNotNull': false}` means
+  `IS NULL`. The value was not read, so `false` gave the same condition as
+  `true`: the opposite of what was asked. Both operators now also work in the
+  `where` of a `ComputedField`, in `_countFiltered` and `_avgFiltered`, and
+  beside the operators of a JSON filter.
+- **A null or unusable operand is refused** instead of being read as something
+  else:
+  - a null `contains`, `startsWith` or `endsWith`, which searched for the text
+    "null", and the same for `string_contains`, `string_starts_with` and
+    `string_ends_with` on JSON (`EmptyFilterException`);
+  - a null `isNull`, `isNotNull`, `isEmpty`, `hasEvery`, `hasSome`, `some`,
+    `every` or `none` (`EmptyFilterException`);
+  - a value other than true or false in `isNull`, `isNotNull` or `isEmpty`
+    (`InvalidFieldValueException`).
+- **A part of a query that was silently ignored is refused**, because ignoring
+  it widened the query:
+  - a `relationPath` that is not a registered relation
+    (`EmptyFilterException`);
+  - in a computed field, any filter other than a value, `equals`, `isNull`,
+    `isNotNull` or `FieldRef` (`EmptyFilterException`);
   - a key beside the operators of a relation filter (`ArgumentError`);
   - a key other than `value` and `mode` in the map form of `contains`,
     `startsWith` and `endsWith` (`ArgumentError`);
   - a JSON `path` that is not a list (`ArgumentError`);
-  - an operator beside `equals` in a computed field
-    (`EmptyFilterException`);
   - `where` on an included relation, and `having` on `groupBy`: neither is
     supported (`UnsupportedError`).
 
@@ -74,33 +118,52 @@ second is fixed by the upgrade alone.
 - `JsonFilter` with `stringContains`, `stringStartsWith`, `stringEndsWith` or
   `arrayContains` always threw, because the generated client wrote operator
   names that the compiler does not know. Regenerate to use them.
+- `JsonFilter` with `isNull` beside a `path` or another JSON operator threw as
+  well. It now tests for SQL NULL: the column is NULL, or it has nothing at
+  that path. A stored JSON `null` is a value; it does not match `isNull: true`.
 
 ### Added
 - `EmptyFilterException` (a `RequiredFieldException`, code `P2012`) with
   `model` and `field`.
 
 ### Upgrade notes
-- **What protects whom.** With 1.0.2 installed and the client *not*
-  regenerated, only cases that reach the runtime are refused: a `mode` without
-  a value, filters nested in `AND`, `OR`, `NOT` or a relation filter, and
-  hand-written queries. A top-level `StringFilter(equals: null)`, an empty
-  top-level `AND` or `OR` list and a relation filter without an operator are
-  dropped by the old generated code before the runtime sees them. Regenerate
-  to be protected from those.
-- **The relation-filter fix needs no regeneration.** It is in the runtime.
-  Filters that set several operators now match only the rows that satisfy all
-  of them, in reads as well as writes. A null operator beside one that is set
-  is refused, except a null `is` ("no related record") or `isNot` ("any
-  related record").
-- **Code that relied on a null value meaning "no filter" now throws**, in
-  reads as well as writes. Leave the filter out instead:
+
+**What needs a regenerated client.** Two things do; the rest of this release
+is in the runtime and works as soon as 1.0.2 is installed.
+
+1. Refusing these at the top level of a typed `where`, because the old
+   generated code drops them before the runtime sees them:
+   - a filter with no value, such as `StringFilter(equals: null)`;
+   - an empty `AND` or `OR` list;
+   - a relation filter without an operator.
+2. `JsonFilter` with `stringContains`, `stringStartsWith`, `stringEndsWith` or
+   `arrayContains`.
+
+**What may behave differently in your code.**
+
+- Code that relied on a null value meaning "no filter" now throws, in reads as
+  well as writes. Leave the filter out instead:
   `species: species == null ? null : StringFilter(equals: species)`.
 - A list built at run time and passed to `AND` or `OR` must not be empty; pass
   `null` when there is nothing to add.
+- Relation filters that set several operators now match only the rows that
+  satisfy all of them, in reads as well as writes. A null operator beside one
+  that is set is refused, except a null `is` ("no related record") or `isNot`
+  ("any related record").
+- Hand-written queries with `{'isNull': false}` or `{'isNotNull': false}` now
+  match the opposite rows. Check code that worked around the old result.
+- A hand-written `count` built from the same query as a page of results must
+  leave out `take`, `skip`, `cursor` and `distinct`. The number it returned
+  before is the one you get without them.
+
+**What stays the same.**
+
 - A `where` with no filters set, such as `PlantWhereInput()`, still means every
   row. `some: PlantWhereInput()` still means any related row, and `in_: []` and
   `notIn: []` still match no row and every row.
-- To match rows whose column is NULL, use `StringFilter(isNull: true)`.
+- To match rows whose column is NULL, use `StringFilter(isNull: true)`; for the
+  rows that have a value, `StringFilter(isNull: false)`. The typed form was
+  always right.
 
 ## [1.0.1] - 2026-12-01
 

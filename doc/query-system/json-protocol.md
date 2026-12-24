@@ -63,6 +63,14 @@ enum QueryAction {
 }
 ```
 
+### Limits on writes and counts
+
+`take`, `skip`, `cursor` and `distinct` are not supported on `update`,
+`updateMany`, `delete`, `deleteMany` and `count`, and neither is `orderBy` on
+the four writes. They throw `UnsupportedError` before anything is sent to the
+database. To limit a write, select the rows with `findMany` first and pass
+their keys: `{"id": {"in": [...]}}`.
+
 ## JSON Examples
 
 ### findMany
@@ -147,6 +155,14 @@ Available in `where` clauses:
 | `contains` | String contains | `{"name": {"contains": "john"}}` |
 | `startsWith` | String starts with | `{"name": {"startsWith": "J"}}` |
 | `endsWith` | String ends with | `{"email": {"endsWith": ".com"}}` |
+| `isNull` | Column is NULL (`false`: is not NULL) | `{"species": {"isNull": true}}` |
+| `isNotNull` | Column is not NULL (`false`: is NULL) | `{"species": {"isNotNull": true}}` |
+
+`isNull` and `isNotNull` take true or false only. A null operand of these or of
+`contains`, `startsWith` and `endsWith` throws `EmptyFilterException`.
+
+On a JSON column, `isNull` beside a `path` means that the column is NULL or has
+nothing at that path. A stored JSON `null` is a value, not SQL NULL.
 
 ## Logical Operators
 

@@ -197,7 +197,8 @@ await prisma.plant.deleteMany(
 
 - To filter only when there is a value, leave the filter out:
   `species: species == null ? null : StringFilter(equals: species)`.
-- To match rows whose column is NULL, use `StringFilter(isNull: true)`.
+- To match rows whose column is NULL, use `StringFilter(isNull: true)`; for the
+  rows that have a value, `StringFilter(isNull: false)`.
 - To match every row on purpose, pass a `where` with no filters set.
 
 ## Sort Order

@@ -245,6 +245,8 @@ class JsonQueryBuilder {
     return this;
   }
 
+  /// Limit the rows a find returns. Writes and `count` refuse [take], [skip],
+  /// [cursor] and [distinct].
   JsonQueryBuilder take(int count) {
     _take = count;
     return this;
@@ -578,7 +580,7 @@ class FilterOperators {
   /// ```dart
   /// .where({'deletedAt': FilterOperators.isNull()})
   /// ```
-  /// Generates: "deletedAt" IS NULL
+  /// Generates: "deletedAt" IS NULL. `{'isNull': false}` means IS NOT NULL.
   static Map<String, dynamic> isNull() => {'isNull': true};
 
   /// Filter where field is NOT NULL.
