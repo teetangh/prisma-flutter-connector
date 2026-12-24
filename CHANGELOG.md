@@ -6,10 +6,12 @@ All notable changes to the Prisma Flutter Connector.
 
 ## [1.0.2] - 2026-12-24
 
-A fix for one serious defect: a filter whose value was null matched every
-row. **Upgrade, then regenerate your client**
+Fixes for two serious defects: a filter whose value was null matched every
+row, and a relation filter with several operators applied only one of them.
+**Upgrade, then regenerate your client**
 (`dart run prisma_flutter_connector:generate ...`, then `build_runner`): the
-main case is protected only in a regenerated client.
+main case of the first defect is protected only in a regenerated client. The
+second is fixed by the upgrade alone.
 
 ### Security
 - **A filter that compiles to no condition is refused.** The generated client
@@ -36,6 +38,42 @@ main case is protected only in a regenerated client.
     `every` or `none`; a JSON `path` without an operator; a `relationPath`
     that is not a registered relation; and a computed-field filter other than
     a value, `equals` or `FieldRef`.
+- **A relation filter applies every operator that is set.** `some`, `every`,
+  `none`, `is` and `isNot` on one relation are now joined by AND. Only the
+  first was applied before, so this call also deleted growers with reserved
+  orchids:
+
+  ```dart
+  await prisma.grower.deleteMany(
+    where: GrowerWhereInput(
+      orchids: OrchidListRelationFilter(
+        some: OrchidWhereInput(),
+        none: OrchidWhereInput(reserved: BooleanFilter(equals: true)),
+      ),
+    ),
+  );
+  ```
+
+  This holds in every query that takes a `where`, inside `AND`, `OR`, `NOT`
+  and other relation filters, and at the end of a `relationPath`.
+- **A relation filter nested in itself** (`cuttings` inside `cuttings`)
+  compared the inner row with itself instead of with the row one level up, so
+  the inner filter matched the wrong rows.
+- **A part of a hand-written filter that was silently ignored is refused**,
+  because ignoring it widened the query:
+  - a key beside the operators of a relation filter (`ArgumentError`);
+  - a key other than `value` and `mode` in the map form of `contains`,
+    `startsWith` and `endsWith` (`ArgumentError`);
+  - a JSON `path` that is not a list (`ArgumentError`);
+  - an operator beside `equals` in a computed field
+    (`EmptyFilterException`);
+  - `where` on an included relation, and `having` on `groupBy`: neither is
+    supported (`UnsupportedError`).
+
+### Fixed
+- `JsonFilter` with `stringContains`, `stringStartsWith`, `stringEndsWith` or
+  `arrayContains` always threw, because the generated client wrote operator
+  names that the compiler does not know. Regenerate to use them.
 
 ### Added
 - `EmptyFilterException` (a `RequiredFieldException`, code `P2012`) with
@@ -49,6 +87,11 @@ main case is protected only in a regenerated client.
   top-level `AND` or `OR` list and a relation filter without an operator are
   dropped by the old generated code before the runtime sees them. Regenerate
   to be protected from those.
+- **The relation-filter fix needs no regeneration.** It is in the runtime.
+  Filters that set several operators now match only the rows that satisfy all
+  of them, in reads as well as writes. A null operator beside one that is set
+  is refused, except a null `is` ("no related record") or `isNot` ("any
+  related record").
 - **Code that relied on a null value meaning "no filter" now throws**, in
   reads as well as writes. Leave the filter out instead:
   `species: species == null ? null : StringFilter(equals: species)`.

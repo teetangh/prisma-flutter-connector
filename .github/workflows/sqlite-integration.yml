@@ -61,6 +61,9 @@ jobs:
       - name: Run generated-client tests
         run: dart test test/integration/empty_filters/generated_client_test.dart
 
+      - name: Run relation-filter tests
+        run: dart test test/integration/relation_filters/generated_client_test.dart
+
       - name: Upload coverage
         uses: codecov/codecov-action@v3
         if: success()

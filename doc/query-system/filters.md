@@ -168,6 +168,21 @@ PostWhereInput(
 // WHERE tags && ARRAY['dart', 'flutter']
 ```
 
+## Relation Filters
+
+A to-many relation takes `some`, `every` and `none`; a to-one relation takes
+`is_` and `isNot`. Every operator that is set must hold:
+
+```dart
+NurseryWhereInput(
+  plants: PlantListRelationFilter(
+    some: PlantWhereInput(species: StringFilter(equals: 'orchid')),
+    none: PlantWhereInput(species: StringFilter(equals: 'moss')),
+  ),
+)
+// nurseries with an orchid AND without moss
+```
+
 ## Filters Without a Value
 
 A filter that compiles to no condition throws `EmptyFilterException`, in reads
