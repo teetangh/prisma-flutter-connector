@@ -3,19 +3,19 @@
 /// This enables queries like:
 /// ```sql
 /// SELECT *,
-///   (SELECT MIN(price) FROM "Plan" WHERE "consultantId" = t0.id) AS "minPrice"
-/// FROM "Consultant" t0
+///   (SELECT MIN(price) FROM "Packet" WHERE "growerId" = t0.id) AS "minPrice"
+/// FROM "Grower" t0
 /// ```
 ///
 /// Usage:
 /// ```dart
 /// final query = JsonQueryBuilder()
-///     .model('Consultant')
+///     .model('Grower')
 ///     .action(QueryAction.findMany)
 ///     .computed({
 ///       'minPrice': ComputedField.min('price',
-///         from: 'Plan',
-///         where: {'consultantId': FieldRef('id')}),
+///         from: 'Packet',
+///         where: {'growerId': FieldRef('id')}),
 ///     })
 ///     .build();
 /// ```
@@ -25,8 +25,8 @@ library;
 ///
 /// Used in correlated subqueries to reference the parent table's columns.
 /// ```dart
-/// where: {'consultantId': FieldRef('id')}
-/// // Generates: WHERE "consultantId" = "t0"."id"
+/// where: {'growerId': FieldRef('id')}
+/// // Generates: WHERE "growerId" = "t0"."id"
 /// ```
 class FieldRef {
   final String fieldName;
@@ -56,7 +56,7 @@ enum AggregateOp {
 ///
 /// Generates SQL like:
 /// ```sql
-/// (SELECT MIN("price") FROM "Plan" WHERE "consultantId" = t0.id) AS "minPrice"
+/// (SELECT MIN("price") FROM "Packet" WHERE "growerId" = t0.id) AS "minPrice"
 /// ```
 class ComputedField {
   /// The field to aggregate or select.
@@ -86,8 +86,8 @@ class ComputedField {
   /// Create a MIN aggregate computed field.
   ///
   /// ```dart
-  /// ComputedField.min('price', from: 'Plan', where: {'consultantId': FieldRef('id')})
-  /// // Generates: (SELECT MIN("price") FROM "Plan" WHERE "consultantId" = t0."id")
+  /// ComputedField.min('price', from: 'Packet', where: {'growerId': FieldRef('id')})
+  /// // Generates: (SELECT MIN("price") FROM "Packet" WHERE "growerId" = t0."id")
   /// ```
   factory ComputedField.min(
     String field, {
@@ -174,10 +174,10 @@ class ComputedField {
   /// Fetches the first matching value with optional ordering.
   /// ```dart
   /// ComputedField.first('priceCurrency',
-  ///   from: 'Plan',
-  ///   where: {'consultantId': FieldRef('id')},
+  ///   from: 'Packet',
+  ///   where: {'growerId': FieldRef('id')},
   ///   orderBy: {'price': 'asc'})
-  /// // Generates: (SELECT "priceCurrency" FROM "Plan" WHERE ... ORDER BY "price" ASC LIMIT 1)
+  /// // Generates: (SELECT "priceCurrency" FROM "Packet" WHERE ... ORDER BY "price" ASC LIMIT 1)
   /// ```
   factory ComputedField.first(
     String field, {

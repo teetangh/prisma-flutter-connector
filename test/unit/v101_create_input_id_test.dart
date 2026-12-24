@@ -30,90 +30,90 @@ String _model(String schema, String model) {
 void main() {
   group('@id without @default', () {
     const schema = '''
-model EmailSuppression {
-  email     String   @id
+model PlantQuarantine {
+  tagCode     String   @id
   reason    String?
   createdAt DateTime @default(now())
 }
 
-model SupportCaseCounter {
+model OrchidCounter {
   year Int @id
   next Int @default(1)
 }
 
-model LedgerCounter {
-  fiscalYear BigInt @id
+model SeedCounter {
+  harvestYear BigInt @id
   next       Int    @default(1)
 }
 ''';
 
     test('a String key is a required create field and is serialised', () {
-      final code = _model(schema, 'EmailSuppression');
-      final create = _classSource(code, 'CreateEmailSuppressionInput');
+      final code = _model(schema, 'PlantQuarantine');
+      final create = _classSource(code, 'CreatePlantQuarantineInput');
 
-      expect(create, contains('required String email'));
-      expect(create, contains("'email': email"));
+      expect(create, contains('required String tagCode'));
+      expect(create, contains("'tagCode': tagCode"));
       // Unrelated rules are unchanged.
       expect(create, contains('String? reason'));
       expect(create, isNot(contains('createdAt')));
     });
 
     test('an Int key is a required create field and is serialised', () {
-      final code = _model(schema, 'SupportCaseCounter');
-      final create = _classSource(code, 'CreateSupportCaseCounterInput');
+      final code = _model(schema, 'OrchidCounter');
+      final create = _classSource(code, 'CreateOrchidCounterInput');
 
       expect(create, contains('required int year'));
       expect(create, contains("'year': year"));
     });
 
     test('a BigInt key is serialised the same way as other BigInt fields', () {
-      final code = _model(schema, 'LedgerCounter');
-      final create = _classSource(code, 'CreateLedgerCounterInput');
+      final code = _model(schema, 'SeedCounter');
+      final create = _classSource(code, 'CreateSeedCounterInput');
 
-      expect(create, contains('required BigInt fiscalYear'));
-      expect(create, contains("'fiscalYear': fiscalYear.toString()"));
+      expect(create, contains('required BigInt harvestYear'));
+      expect(create, contains("'harvestYear': harvestYear.toString()"));
     });
 
     test('the key stays out of the update input', () {
-      final code = _model(schema, 'EmailSuppression');
-      final update = _classSource(code, 'UpdateEmailSuppressionInput');
+      final code = _model(schema, 'PlantQuarantine');
+      final update = _classSource(code, 'UpdatePlantQuarantineInput');
 
-      expect(update, isNot(contains('email')));
+      expect(update, isNot(contains('tagCode')));
       expect(update, contains('String? reason'));
     });
   });
 
   group('foreign key used as the primary key', () {
     const schema = '''
-model Organization {
+model Greenhouse {
   id      String               @id @default(cuid())
-  taxInfo OrganizationTaxInfo?
+  soilInfo GreenhouseSoilInfo?
 }
 
-model OrganizationTaxInfo {
-  organizationId String       @id
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  gstin          String?
+model GreenhouseSoilInfo {
+  greenhouseId String       @id
+  greenhouse   Greenhouse @relation(fields: [greenhouseId], references: [id])
+  acidity          String?
 }
 ''';
 
     test('the key is required on create, next to the nested relation write',
         () {
-      final code = _model(schema, 'OrganizationTaxInfo');
-      final create = _classSource(code, 'CreateOrganizationTaxInfoInput');
+      final code = _model(schema, 'GreenhouseSoilInfo');
+      final create = _classSource(code, 'CreateGreenhouseSoilInfoInput');
 
-      expect(create, contains('required String organizationId'));
-      expect(create, contains("'organizationId': organizationId"));
+      expect(create, contains('required String greenhouseId'));
+      expect(create, contains("'greenhouseId': greenhouseId"));
       expect(create,
-          contains('OrganizationTaxInfoOrganizationWriteInput? organization'));
+          contains('GreenhouseSoilInfoGreenhouseWriteInput? greenhouse'));
     });
 
     test('the key stays out of the update input', () {
-      final code = _model(schema, 'OrganizationTaxInfo');
-      final update = _classSource(code, 'UpdateOrganizationTaxInfoInput');
+      final code = _model(schema, 'GreenhouseSoilInfo');
+      final update = _classSource(code, 'UpdateGreenhouseSoilInfoInput');
 
-      expect(update, isNot(contains('organizationId')));
-      expect(update, contains('String? gstin'));
+      expect(update, isNot(contains('greenhouseId')));
+      expect(update, contains('String? acidity'));
     });
   });
 
@@ -156,18 +156,18 @@ model Token {
   group('composite keys are unchanged', () {
     test('@@id fields remain required create fields', () {
       final code = _model('''
-model OrgInvoiceCounter {
-  organizationId String
-  fiscalYear     Int
+model OrchidBatchCounter {
+  greenhouseId String
+  harvestYear     Int
   next           Int    @default(1)
 
-  @@id([organizationId, fiscalYear])
+  @@id([greenhouseId, harvestYear])
 }
-''', 'OrgInvoiceCounter');
-      final create = _classSource(code, 'CreateOrgInvoiceCounterInput');
+''', 'OrchidBatchCounter');
+      final create = _classSource(code, 'CreateOrchidBatchCounterInput');
 
-      expect(create, contains('required String organizationId'));
-      expect(create, contains('required int fiscalYear'));
+      expect(create, contains('required String greenhouseId'));
+      expect(create, contains('required int harvestYear'));
     });
   });
 }

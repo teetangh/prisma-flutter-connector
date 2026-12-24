@@ -40,23 +40,23 @@ String _relation(String registry, String field) {
 
 void main() {
   group('two relations between the same pair of models', () {
-    // A one-to-many (RateCardOwnerContract) next to an unrelated relation in
-    // the opposite direction (ContractRateCard). RateCard has a `Contract[]`
-    // list, which used to turn `ownedRateCards` into a many-to-many over a
-    // `_ContractToRateCard` table that does not exist.
+    // A one-to-many (SeedCatalogOwnerGrower) next to an unrelated relation in
+    // the opposite direction (GrowerSeedCatalog). SeedCatalog has a `Grower[]`
+    // list, which used to turn `ownedSeedCatalogs` into a many-to-many over a
+    // `_GrowerToSeedCatalog` table that does not exist.
     const schema = '''
-model Contract {
+model Grower {
   id             String     @id
-  rateCardId     String?
-  rateCard       RateCard?  @relation("ContractRateCard", fields: [rateCardId], references: [id])
-  ownedRateCards RateCard[] @relation("RateCardOwnerContract")
+  seedCatalogId     String?
+  seedCatalog       SeedCatalog?  @relation("GrowerSeedCatalog", fields: [seedCatalogId], references: [id])
+  ownedSeedCatalogs SeedCatalog[] @relation("SeedCatalogOwnerGrower")
 }
 
-model RateCard {
+model SeedCatalog {
   id              String     @id
-  ownerContractId String?
-  ownerContract   Contract?  @relation("RateCardOwnerContract", fields: [ownerContractId], references: [id])
-  contracts       Contract[] @relation("ContractRateCard")
+  ownerGrowerId String?
+  ownerGrower   Grower?  @relation("SeedCatalogOwnerGrower", fields: [ownerGrowerId], references: [id])
+  growers       Grower[] @relation("GrowerSeedCatalog")
 }
 ''';
 
@@ -70,50 +70,50 @@ model RateCard {
 
     test('each list is a one-to-many on the key of its own relation', () {
       expect(
-        _relation(registry, 'ownedRateCards'),
-        "RelationInfo.oneToMany(name: 'ownedRateCards', "
-        "targetModel: 'RateCard', foreignKey: 'ownerContractId')",
+        _relation(registry, 'ownedSeedCatalogs'),
+        "RelationInfo.oneToMany(name: 'ownedSeedCatalogs', "
+        "targetModel: 'SeedCatalog', foreignKey: 'ownerGrowerId')",
       );
       expect(
-        _relation(registry, 'contracts'),
-        "RelationInfo.oneToMany(name: 'contracts', "
-        "targetModel: 'Contract', foreignKey: 'rateCardId')",
+        _relation(registry, 'growers'),
+        "RelationInfo.oneToMany(name: 'growers', "
+        "targetModel: 'Grower', foreignKey: 'seedCatalogId')",
       );
     });
 
     test('each owning side is a many-to-one, not a one-to-one', () {
-      expect(_relation(registry, 'rateCard'),
+      expect(_relation(registry, 'seedCatalog'),
           startsWith('RelationInfo.manyToOne('));
-      expect(_relation(registry, 'rateCard'),
-          contains("foreignKey: 'rateCardId'"));
-      expect(_relation(registry, 'ownerContract'),
+      expect(_relation(registry, 'seedCatalog'),
+          contains("foreignKey: 'seedCatalogId'"));
+      expect(_relation(registry, 'ownerGrower'),
           startsWith('RelationInfo.manyToOne('));
-      expect(_relation(registry, 'ownerContract'),
-          contains("foreignKey: 'ownerContractId'"));
+      expect(_relation(registry, 'ownerGrower'),
+          contains("foreignKey: 'ownerGrowerId'"));
     });
   });
 
   group('self-relations', () {
     test('a one-to-many self-relation is not a many-to-many', () {
       final registry = _registry('''
-model SupportCase {
+model NurseryPlant {
   id            String        @id
-  problemCaseId String?
-  problemCase   SupportCase?  @relation("ProblemIncidents", fields: [problemCaseId], references: [id])
-  incidents     SupportCase[] @relation("ProblemIncidents")
+  motherPlantId String?
+  motherPlant   NurseryPlant?  @relation("MotherCuttings", fields: [motherPlantId], references: [id])
+  cuttings     NurseryPlant[] @relation("MotherCuttings")
 }
 ''');
 
       expect(registry, isNot(contains('RelationInfo.manyToMany')));
       expect(
-        _relation(registry, 'incidents'),
-        "RelationInfo.oneToMany(name: 'incidents', "
-        "targetModel: 'SupportCase', foreignKey: 'problemCaseId')",
+        _relation(registry, 'cuttings'),
+        "RelationInfo.oneToMany(name: 'cuttings', "
+        "targetModel: 'NurseryPlant', foreignKey: 'motherPlantId')",
       );
       expect(
-        _relation(registry, 'problemCase'),
-        "RelationInfo.manyToOne(name: 'problemCase', "
-        "targetModel: 'SupportCase', foreignKey: 'problemCaseId')",
+        _relation(registry, 'motherPlant'),
+        "RelationInfo.manyToOne(name: 'motherPlant', "
+        "targetModel: 'NurseryPlant', foreignKey: 'motherPlantId')",
       );
     });
 
@@ -195,30 +195,30 @@ model Category {
 
     test('a named relation uses _<RelationName>', () {
       final registry = _registry('''
-model ClassPlan {
+model PlantBed {
   id     String  @id
-  topics Topic[] @relation("TopicToClassPlan")
+  species Species[] @relation("SpeciesToPlantBed")
 }
 
-model Topic {
+model Species {
   id         String      @id
-  classPlans ClassPlan[] @relation("TopicToClassPlan")
+  plantBeds PlantBed[] @relation("SpeciesToPlantBed")
 }
 ''');
 
-      // Not `_ClassPlanToTopic`: the name wins. A/B still follow the model
-      // names (ClassPlan < Topic).
-      expect(registry, isNot(contains('_ClassPlanToTopic')));
+      // Not `_PlantBedToSpecies`: the name wins. A/B still follow the model
+      // names (PlantBed < Species).
+      expect(registry, isNot(contains('_PlantBedToSpecies')));
       expect(
-        _relation(registry, 'topics'),
-        "RelationInfo.manyToMany(name: 'topics', targetModel: 'Topic', "
-        "joinTable: '_TopicToClassPlan', joinColumn: 'A', "
+        _relation(registry, 'species'),
+        "RelationInfo.manyToMany(name: 'species', targetModel: 'Species', "
+        "joinTable: '_SpeciesToPlantBed', joinColumn: 'A', "
         "inverseJoinColumn: 'B')",
       );
       expect(
-        _relation(registry, 'classPlans'),
-        "RelationInfo.manyToMany(name: 'classPlans', "
-        "targetModel: 'ClassPlan', joinTable: '_TopicToClassPlan', "
+        _relation(registry, 'plantBeds'),
+        "RelationInfo.manyToMany(name: 'plantBeds', "
+        "targetModel: 'PlantBed', joinTable: '_SpeciesToPlantBed', "
         "joinColumn: 'B', inverseJoinColumn: 'A')",
       );
     });
@@ -248,14 +248,14 @@ model Book {
         () {
       // `Class` is a Dart reserved word, so the Dart model is `ClassModel`;
       // Prisma still names the table after `Class`. With the Dart name,
-      // "ClassModel" would sort after "ClassExam" and flip the columns.
+      // "ClassModel" would sort after "ClassLabel" and flip the columns.
       final parsed = PrismaParser().parse('''
 model Class {
   id    String      @id
-  exams ClassExam[]
+  labels ClassLabel[]
 }
 
-model ClassExam {
+model ClassLabel {
   id      String  @id
   classes Class[]
 }
@@ -267,15 +267,15 @@ model ClassExam {
 
       expect(registry, isNot(contains('ClassModelTo')));
       expect(
-        _relation(registry, 'exams'),
-        "RelationInfo.manyToMany(name: 'exams', targetModel: 'ClassExam', "
-        "joinTable: '_ClassToClassExam', joinColumn: 'A', "
+        _relation(registry, 'labels'),
+        "RelationInfo.manyToMany(name: 'labels', targetModel: 'ClassLabel', "
+        "joinTable: '_ClassToClassLabel', joinColumn: 'A', "
         "inverseJoinColumn: 'B')",
       );
       expect(
         _relation(registry, 'classes'),
         "RelationInfo.manyToMany(name: 'classes', "
-        "targetModel: 'ClassModel', joinTable: '_ClassToClassExam', "
+        "targetModel: 'ClassModel', joinTable: '_ClassToClassLabel', "
         "joinColumn: 'B', inverseJoinColumn: 'A')",
       );
     });
@@ -311,44 +311,45 @@ model Post {
   group('referenced column', () {
     test('a key that references a column other than id is registered', () {
       final registry = _registry('''
-model Program {
+model Greenhouse {
   id   String              @id
-  seat LicensedSeatConfig?
+  zone MistingZoneConfig?
 }
 
-model LicensedSeatConfig {
-  programId String   @id
-  program   Program  @relation(fields: [programId], references: [id])
-  grants    SeatGrant[]
+model MistingZoneConfig {
+  greenhouseId String   @id
+  greenhouse   Greenhouse  @relation(fields: [greenhouseId], references: [id])
+  sensors    ZoneSensor[]
 }
 
-model SeatGrant {
+model ZoneSensor {
   id       String             @id
   configId String             @map("config_id")
-  config   LicensedSeatConfig @relation(fields: [configId], references: [programId])
+  config   MistingZoneConfig @relation(fields: [configId], references: [greenhouseId])
 }
 ''');
 
       // References `id`: nothing extra is emitted (the runtime default).
       expect(
-        _relation(registry, 'program'),
-        "RelationInfo.oneToOne(name: 'program', targetModel: 'Program', "
-        "foreignKey: 'programId', isOwner: true)",
+        _relation(registry, 'greenhouse'),
+        "RelationInfo.oneToOne(name: 'greenhouse', targetModel: 'Greenhouse', "
+        "foreignKey: 'greenhouseId', isOwner: true)",
       );
       expect(
-        _relation(registry, 'seat'),
-        "RelationInfo.oneToOne(name: 'seat', "
-        "targetModel: 'LicensedSeatConfig', foreignKey: 'programId', "
+        _relation(registry, 'zone'),
+        "RelationInfo.oneToOne(name: 'zone', "
+        "targetModel: 'MistingZoneConfig', foreignKey: 'greenhouseId', "
         "isOwner: false)",
       );
 
-      // References `programId`, the primary key of LicensedSeatConfig.
+      // References `greenhouseId`, the primary key of MistingZoneConfig.
       expect(
           _relation(registry, 'config'), contains("foreignKey: 'config_id'"));
       expect(
-          _relation(registry, 'grants'), contains("foreignKey: 'config_id'"));
-      expect(registry, contains("references: ['programId']"));
-      expect(RegExp(r"references: \['programId'\]").allMatches(registry).length,
+          _relation(registry, 'sensors'), contains("foreignKey: 'config_id'"));
+      expect(registry, contains("references: ['greenhouseId']"));
+      expect(
+          RegExp(r"references: \['greenhouseId'\]").allMatches(registry).length,
           2);
     });
   });

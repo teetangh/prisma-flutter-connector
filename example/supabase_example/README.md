@@ -72,19 +72,19 @@ model Class {
   id String @id
 }
 
-model Waitlist {
+model PlantTag {
   class Class @relation(...)
   classId String
 }
 
 // After:
-model Lesson {
+model Cultivar {
   id String @id
 }
 
-model Waitlist {
-  lesson Lesson @relation(...)
-  lessonId String
+model PlantTag {
+  cultivar Cultivar @relation(...)
+  cultivarId String
 }
 ```
 
@@ -92,17 +92,17 @@ model Waitlist {
 
 ```prisma
 // Rename in Dart, keep DB name with @map
-model Lesson {
+model Cultivar {
   id String @id
 
   @@map("Class")  // Table is still named "Class" in database
 }
 
-model Waitlist {
-  lesson Lesson @relation(fields: [lessonId], references: [id])
-  lessonId String @map("classId")  // Column is still "classId" in DB
+model PlantTag {
+  cultivar Cultivar @relation(fields: [cultivarId], references: [id])
+  cultivarId String @map("classId")  // Column is still "classId" in DB
 
-  @@map("waitlist")
+  @@map("plant_tags")
 }
 ```
 
@@ -159,12 +159,12 @@ dart run lib/example.dart
 Suggestion: Prisma follows strict naming rules to ensure generated code compiles.
 
 Option 1 (Recommended): Rename the model in your schema
-  → model Lesson { ... }
-  → model Course { ... }
+  → model Cultivar { ... }
+  → model PlantClass { ... }
   → model ClassModel { ... }
 
 Option 2: Use @map to keep the original database table name
-  → model Lesson {
+  → model Cultivar {
       ...
       @@map("Class")  // Maps to "Class" table in database
     }

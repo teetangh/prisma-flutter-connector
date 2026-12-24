@@ -18,8 +18,10 @@ void main() async {
   print('Test 1: Invalid field name');
 
   // ignore: unused_local_variable
-  final query1 =
-      JsonQueryBuilder().model('Domain').action(QueryAction.findUnique).where({
+  final query1 = JsonQueryBuilder()
+      .model('Category')
+      .action(QueryAction.findUnique)
+      .where({
     'nonExistentField': '123', // ❌ Should error: field doesn't exist
   }).build();
 
@@ -30,7 +32,7 @@ void main() async {
 
   // ignore: unused_local_variable
   final query2 =
-      JsonQueryBuilder().model('Domain').action(QueryAction.findMany).where({
+      JsonQueryBuilder().model('Category').action(QueryAction.findMany).where({
     'createdAt': 'not-a-date', // ❌ Should error: expects DateTime
   }).build();
 
@@ -52,7 +54,7 @@ void main() async {
 
   // ignore: unused_local_variable
   final query4 = JsonQueryBuilder()
-      .model('Domain')
+      .model('Category')
       .action(QueryAction.findMany)
       .orderBy({'invalidField': 'asc'}) // ❌ Should error: field doesn't exist
       .build();
@@ -64,7 +66,7 @@ void main() async {
 
   // ignore: unused_local_variable
   final query5 =
-      JsonQueryBuilder().model('Domain').action(QueryAction.create).data({
+      JsonQueryBuilder().model('Category').action(QueryAction.create).data({
     'id': 123, // ❌ Should error: expects String, got int
     'name': 'Test',
     'createdAt': 'not-a-datetime', // ❌ Should error: expects DateTime
@@ -77,7 +79,7 @@ void main() async {
 
   // ignore: unused_local_variable
   final query6 =
-      JsonQueryBuilder().model('Domain').action(QueryAction.create).data({
+      JsonQueryBuilder().model('Category').action(QueryAction.create).data({
     'id': 'abc',
     // Missing 'name' which is required
   }).build();
@@ -89,7 +91,7 @@ void main() async {
 
   // ignore: unused_local_variable
   final query7 =
-      JsonQueryBuilder().model('Domain').action(QueryAction.findMany).where({
+      JsonQueryBuilder().model('Category').action(QueryAction.findMany).where({
     'name': {'gte': 5}, // ❌ Should error: can't use numeric operator on String
   }).build();
 

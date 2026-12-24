@@ -9,12 +9,12 @@ void main() {
   group('CbModelGenerator composite unique keys (#C6)', () {
     test('@@id([a,b]) generates a compound-unique input + flatten toJson', () {
       const schema = '''
-model OrgInvoiceCounter {
-  organizationId String
-  fiscalYear     String
+model OrchidBatchCounter {
+  greenhouseId String
+  harvestYear     String
   lastNumber     Int    @default(0)
 
-  @@id([organizationId, fiscalYear])
+  @@id([greenhouseId, harvestYear])
 }
 ''';
       final parsed = PrismaParser().parse(schema);
@@ -25,22 +25,22 @@ model OrgInvoiceCounter {
       expect(
           flat,
           contains(
-              'class OrgInvoiceCounterOrganizationIdFiscalYearCompoundUnique'));
-      expect(flat, contains('required String organizationId'));
-      expect(flat, contains('required String fiscalYear'));
+              'class OrchidBatchCounterGreenhouseIdHarvestYearCompoundUnique'));
+      expect(flat, contains('required String greenhouseId'));
+      expect(flat, contains('required String harvestYear'));
 
       // WhereUniqueInput carries the compound field named a_b
-      expect(flat, contains('OrgInvoiceCounterWhereUniqueInput'));
+      expect(flat, contains('OrchidBatchCounterWhereUniqueInput'));
       expect(
           flat,
           contains(
-              'OrgInvoiceCounterOrganizationIdFiscalYearCompoundUnique? organizationId_fiscalYear'));
+              'OrchidBatchCounterGreenhouseIdHarvestYearCompoundUnique? greenhouseId_harvestYear'));
 
       // WhereUniqueInput.toJson FLATTENS the compound via spread
-      expect(flat, contains('...organizationId_fiscalYear!.toJson()'));
+      expect(flat, contains('...greenhouseId_harvestYear!.toJson()'));
       // The compound toJson emits the individual field keys
-      expect(flat, contains("'organizationId': organizationId"));
-      expect(flat, contains("'fiscalYear': fiscalYear"));
+      expect(flat, contains("'greenhouseId': greenhouseId"));
+      expect(flat, contains("'harvestYear': harvestYear"));
     });
 
     test('@@unique([a,b]) on a model with an @id also gets a compound input',

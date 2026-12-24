@@ -69,26 +69,27 @@ Future<void> main() async {
 
   final supabaseExecutor = QueryExecutor(adapter: supabaseAdapter);
 
-  // Create a new domain
+  // Create a new category
   final createQuery =
-      JsonQueryBuilder().model('Domain').action(QueryAction.create).data({
-    'name': 'Technology',
+      JsonQueryBuilder().model('Category').action(QueryAction.create).data({
+    'name': 'Orchids',
     'createdAt': DateTime.now().toIso8601String(),
     'updatedAt': DateTime.now().toIso8601String(),
   }).build();
 
   try {
     await supabaseExecutor.executeMutation(createQuery);
-    print('✅ Created domain successfully');
+    print('✅ Created category successfully');
 
-    // Query all domains
-    final domainsQuery = JsonQueryBuilder()
-        .model('Domain')
+    // Query all categories
+    final categoriesQuery = JsonQueryBuilder()
+        .model('Category')
         .action(QueryAction.findMany)
         .orderBy({'createdAt': 'desc'}).build();
 
-    final domains = await supabaseExecutor.executeQueryAsMaps(domainsQuery);
-    print('Found ${domains.length} domains');
+    final categories =
+        await supabaseExecutor.executeQueryAsMaps(categoriesQuery);
+    print('Found ${categories.length} categories');
   } finally {
     await supabaseExecutor.dispose();
   }

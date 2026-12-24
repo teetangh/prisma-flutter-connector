@@ -131,7 +131,7 @@ class RelationCompiler {
   /// ```dart
   /// include: {
   ///   'user': true,  // Include all fields
-  ///   'domain': {
+  ///   'plantFamily': {
   ///     'select': {'id': true, 'name': true}  // Only id and name
   ///   },
   ///   'posts': {

@@ -1,8 +1,8 @@
 /// 1.0.1: two relations must never generate the same nested-write class.
 ///
-/// `<Model><Field>WriteInput` joins two names, so `Organization.invoiceReceipts`
-/// and `OrganizationInvoice.receipts` both spelled
-/// `OrganizationInvoiceReceiptsWriteInput`. The generated barrel exports every
+/// `<Model><Field>WriteInput` joins two names, so `Greenhouse.batchLabels`
+/// and `GreenhouseBatch.labels` both spelled
+/// `GreenhouseBatchLabelsWriteInput`. The generated barrel exports every
 /// model file, and two classes with one name stop it compiling.
 library;
 
@@ -15,32 +15,32 @@ datasource db {
   provider = "postgresql"
 }
 
-model Organization {
+model Greenhouse {
   id              String                       @id
-  invoices        OrganizationInvoice[]
-  invoiceReceipts OrganizationInvoiceReceipt[]
+  batches        GreenhouseBatch[]
+  batchLabels GreenhouseBatchLabel[]
   members         Member[]
 }
 
-model OrganizationInvoice {
+model GreenhouseBatch {
   id             String                       @id
-  organizationId String
-  organization   Organization                 @relation(fields: [organizationId], references: [id])
-  receipts       OrganizationInvoiceReceipt[]
+  greenhouseId String
+  greenhouse   Greenhouse                 @relation(fields: [greenhouseId], references: [id])
+  labels       GreenhouseBatchLabel[]
 }
 
-model OrganizationInvoiceReceipt {
+model GreenhouseBatchLabel {
   id             String              @id
-  organizationId String
-  invoiceId      String
-  organization   Organization        @relation(fields: [organizationId], references: [id])
-  invoice        OrganizationInvoice @relation(fields: [invoiceId], references: [id])
+  greenhouseId String
+  batchId      String
+  greenhouse   Greenhouse        @relation(fields: [greenhouseId], references: [id])
+  batch        GreenhouseBatch @relation(fields: [batchId], references: [id])
 }
 
 model Member {
   id             String       @id
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
+  greenhouseId String
+  greenhouse   Greenhouse @relation(fields: [greenhouseId], references: [id])
 }
 ''';
 
@@ -74,44 +74,44 @@ void main() {
 
   test('relations that would share a name are told apart by the model', () {
     expect(
-      classesIn(sources['Organization']!),
-      contains('Organization_InvoiceReceiptsWriteInput'),
+      classesIn(sources['Greenhouse']!),
+      contains('Greenhouse_BatchLabelsWriteInput'),
     );
     expect(
-      classesIn(sources['OrganizationInvoice']!),
-      contains('OrganizationInvoice_ReceiptsWriteInput'),
+      classesIn(sources['GreenhouseBatch']!),
+      contains('GreenhouseBatch_LabelsWriteInput'),
     );
     for (final source in sources.values) {
       expect(
         classesIn(source),
-        isNot(contains('OrganizationInvoiceReceiptsWriteInput')),
+        isNot(contains('GreenhouseBatchLabelsWriteInput')),
       );
     }
   });
 
   test('the create and update inputs refer to the disambiguated class', () {
-    final organization = sources['Organization']!;
+    final greenhouse = sources['Greenhouse']!;
 
     expect(
-      organization,
-      contains('Organization_InvoiceReceiptsWriteInput? invoiceReceipts'),
+      greenhouse,
+      contains('Greenhouse_BatchLabelsWriteInput? batchLabels'),
     );
   });
 
   test('a name that is not ambiguous is unchanged', () {
-    final organization = sources['Organization']!;
+    final greenhouse = sources['Greenhouse']!;
 
-    expect(classesIn(organization), contains('OrganizationMembersWriteInput'));
-    expect(classesIn(organization), contains('OrganizationInvoicesWriteInput'));
+    expect(classesIn(greenhouse), contains('GreenhouseMembersWriteInput'));
+    expect(classesIn(greenhouse), contains('GreenhouseBatchesWriteInput'));
     expect(
       classesIn(sources['Member']!),
-      contains('MemberOrganizationWriteInput'),
+      contains('MemberGreenhouseWriteInput'),
     );
   });
 
   test('only a file with a disambiguated name ignores camel_case_types', () {
-    expect(sources['Organization'], contains('camel_case_types'));
-    expect(sources['OrganizationInvoice'], contains('camel_case_types'));
+    expect(sources['Greenhouse'], contains('camel_case_types'));
+    expect(sources['GreenhouseBatch'], contains('camel_case_types'));
     expect(sources['Member'], isNot(contains('camel_case_types')));
   });
 }

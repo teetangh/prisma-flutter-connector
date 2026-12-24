@@ -198,13 +198,13 @@ void main() {
   group('computed field ORDER BY direction', () {
     SqlQuery withComputed(String direction) => compiler.compile(
           JsonQueryBuilder()
-              .model('ConsultantProfile')
+              .model('MasterGrower')
               .action(QueryAction.findMany)
               .computed({
             'cheapest': ComputedField.first(
               'priceExclusive',
-              from: 'ConsultationPlan',
-              where: {'consultantProfileId': const FieldRef('id')},
+              from: 'SeedPacket',
+              where: {'masterGrowerId': const FieldRef('id')},
               orderBy: {'priceExclusive': direction},
             ),
           }).build(),

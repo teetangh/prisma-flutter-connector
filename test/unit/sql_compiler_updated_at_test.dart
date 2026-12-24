@@ -11,8 +11,8 @@ void main() {
   setUp(() {
     registry = SchemaRegistry()
       ..registerModel(const ModelSchema(
-        name: 'Plan',
-        tableName: 'Plan',
+        name: 'Packet',
+        tableName: 'Packet',
         fields: {
           'id': FieldInfo(
             name: 'id',
@@ -43,7 +43,7 @@ void main() {
     test('absent updatedAt is filled with NOW()', () {
       final compiler = SqlCompiler(provider: 'postgresql', schema: registry);
       final query = JsonQueryBuilder()
-          .model('Plan')
+          .model('Packet')
           .action(QueryAction.create)
           .data({'title': 'Mock interview'}).build();
 
@@ -58,7 +58,7 @@ void main() {
     test('explicit updatedAt is respected (no duplicate column)', () {
       final compiler = SqlCompiler(provider: 'postgresql', schema: registry);
       final query =
-          JsonQueryBuilder().model('Plan').action(QueryAction.create).data({
+          JsonQueryBuilder().model('Packet').action(QueryAction.create).data({
         'title': 'Mock interview',
         'updatedAt': '2026-01-01T00:00:00.000Z',
       }).build();
@@ -74,7 +74,7 @@ void main() {
     test('absent updatedAt is filled with a timestamp parameter', () {
       final compiler = SqlCompiler(provider: 'sqlite', schema: registry);
       final query = JsonQueryBuilder()
-          .model('Plan')
+          .model('Packet')
           .action(QueryAction.create)
           .data({'title': 'Mock interview'}).build();
 
@@ -93,7 +93,7 @@ void main() {
     test('create arm fills uuid id + createdAt + updatedAt', () {
       final compiler = SqlCompiler(provider: 'postgresql', schema: registry);
       final query = JsonQueryBuilder()
-          .model('Plan')
+          .model('Packet')
           .action(QueryAction.upsert)
           .where({'id': 'p1'}).data({
         'create': {'title': 'Mock'},
@@ -102,7 +102,7 @@ void main() {
 
       final result = compiler.compile(query);
 
-      expect(result.sql, contains('INSERT INTO "Plan"'));
+      expect(result.sql, contains('INSERT INTO "Packet"'));
       expect(result.sql, contains('gen_random_uuid()'));
       // updatedAt appears in both the INSERT values and the DO UPDATE SET
       expect('NOW()'.allMatches(result.sql).length, greaterThanOrEqualTo(2));
@@ -113,7 +113,7 @@ void main() {
     test('update arm refreshes @updatedAt even when caller omits it', () {
       final compiler = SqlCompiler(provider: 'postgresql', schema: registry);
       final query = JsonQueryBuilder()
-          .model('Plan')
+          .model('Packet')
           .action(QueryAction.upsert)
           .where({'id': 'p1'}).data({
         'create': {'title': 'Mock'},
@@ -129,7 +129,7 @@ void main() {
     test('absent updatedAt is auto-set in SET clause', () {
       final compiler = SqlCompiler(provider: 'postgresql', schema: registry);
       final query = JsonQueryBuilder()
-          .model('Plan')
+          .model('Packet')
           .action(QueryAction.update)
           .where({'id': 'p1'}).data({'title': 'Renamed'}).build();
 
@@ -145,7 +145,7 @@ void main() {
     test('explicit updatedAt is respected', () {
       final compiler = SqlCompiler(provider: 'postgresql', schema: registry);
       final query = JsonQueryBuilder()
-          .model('Plan')
+          .model('Packet')
           .action(QueryAction.update)
           .where({'id': 'p1'}).data({
         'title': 'Renamed',

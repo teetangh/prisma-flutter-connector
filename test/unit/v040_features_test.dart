@@ -123,36 +123,36 @@ void main() {
       setUp(() {
         registry = SchemaRegistry();
         registry.registerModel(ModelSchema(
-          name: 'Appointment',
-          tableName: 'appointments',
+          name: 'Greenhouse',
+          tableName: 'greenhouses',
           fields: {
             'id': const FieldInfo(
                 name: 'id', columnName: 'id', type: 'String', isId: true),
           },
           relations: {
-            'slots': RelationInfo.oneToMany(
-              name: 'slots',
-              targetModel: 'SlotOfAppointment',
-              foreignKey: 'appointmentId',
+            'shifts': RelationInfo.oneToMany(
+              name: 'shifts',
+              targetModel: 'GreenhouseShift',
+              foreignKey: 'greenhouseId',
             ),
           },
         ));
         registry.registerModel(ModelSchema(
-          name: 'SlotOfAppointment',
-          tableName: 'slots_of_appointment',
+          name: 'GreenhouseShift',
+          tableName: 'greenhouse_shifts',
           fields: {
             'id': const FieldInfo(
                 name: 'id', columnName: 'id', type: 'String', isId: true),
-            'appointmentId': const FieldInfo(
-                name: 'appointmentId',
-                columnName: 'appointment_id',
+            'greenhouseId': const FieldInfo(
+                name: 'greenhouseId',
+                columnName: 'greenhouse_id',
                 type: 'String'),
           },
           relations: {
             'user': RelationInfo.manyToMany(
               name: 'user',
               targetModel: 'User',
-              joinTable: '_SlotOfAppointmentToUser',
+              joinTable: '_GreenhouseShiftToUser',
               joinColumn: 'A',
               inverseJoinColumn: 'B',
             ),
@@ -173,7 +173,7 @@ void main() {
       test('M2M in first position of relationPath generates junction JOINs',
           () {
         final query = JsonQueryBuilder()
-            .model('SlotOfAppointment')
+            .model('GreenhouseShift')
             .action(QueryAction.findMany)
             .where({
           ...FilterOperators.relationPath('user', {'id': 'user-1'}),
@@ -182,7 +182,7 @@ void main() {
         final result = compiler.compile(query);
 
         // Should generate EXISTS with junction table
-        expect(result.sql, contains('_SlotOfAppointmentToUser'));
+        expect(result.sql, contains('_GreenhouseShiftToUser'));
       });
     });
 
@@ -193,23 +193,23 @@ void main() {
       setUp(() {
         registry = SchemaRegistry();
         registry.registerModel(ModelSchema(
-          name: 'appointments',
-          tableName: 'appointments',
+          name: 'greenhouses',
+          tableName: 'greenhouses',
           fields: {
             'id': const FieldInfo(
                 name: 'id', columnName: 'id', type: 'String', isId: true),
           },
           relations: {
-            'slots': RelationInfo.oneToMany(
-              name: 'slots',
-              targetModel: 'slots_of_appointment',
-              foreignKey: 'appointmentId',
+            'shifts': RelationInfo.oneToMany(
+              name: 'shifts',
+              targetModel: 'greenhouse_shifts',
+              foreignKey: 'greenhouseId',
             ),
           },
         ));
         registry.registerModel(const ModelSchema(
-          name: 'slots_of_appointment',
-          tableName: 'slots_of_appointment',
+          name: 'greenhouse_shifts',
+          tableName: 'greenhouse_shifts',
           fields: {
             'id': FieldInfo(
               name: 'id',
@@ -218,9 +218,9 @@ void main() {
               isId: true,
               defaultValue: 'uuid()',
             ),
-            'appointmentId': FieldInfo(
-                name: 'appointmentId',
-                columnName: 'appointment_id',
+            'greenhouseId': FieldInfo(
+                name: 'greenhouseId',
+                columnName: 'greenhouse_id',
                 type: 'String'),
             'startsAt': FieldInfo(
                 name: 'startsAt', columnName: 'starts_at', type: 'DateTime'),
@@ -231,11 +231,11 @@ void main() {
 
       test('nested create generates parent + child INSERTs', () {
         final query = JsonQueryBuilder()
-            .model('appointments')
+            .model('greenhouses')
             .action(QueryAction.create)
             .data({
           'id': 'appt-1',
-          'slots': {
+          'shifts': {
             'create': [
               {'startsAt': '2026-01-01T10:00:00Z'},
               {'startsAt': '2026-01-01T11:00:00Z'},
@@ -245,14 +245,14 @@ void main() {
 
         final result = compiler.compileWithRelations(query);
 
-        // Main query should insert the appointment
-        expect(result.mainQuery.sql, contains('INSERT INTO "appointments"'));
-        expect(result.mainQuery.sql, isNot(contains('slots')));
+        // Main query should insert the greenhouse
+        expect(result.mainQuery.sql, contains('INSERT INTO "greenhouses"'));
+        expect(result.mainQuery.sql, isNot(contains('shifts')));
 
-        // Should have 2 relation mutations for the child slots
+        // Should have 2 relation mutations for the child shifts
         expect(result.relationMutations, hasLength(2));
         for (final mutation in result.relationMutations) {
-          expect(mutation.sql, contains('INSERT INTO "slots_of_appointment"'));
+          expect(mutation.sql, contains('INSERT INTO "greenhouse_shifts"'));
           // FK should be injected
           expect(mutation.args, contains('appt-1'));
         }
@@ -268,14 +268,14 @@ void main() {
 
       test('generates GROUP BY with COUNT', () {
         final query = JsonQueryBuilder()
-            .model('Consultation')
+            .model('Orchid')
             .action(QueryAction.groupBy)
-            .groupByFields(['requestStatus']).aggregation(
+            .groupByFields(['inspectionStatus']).aggregation(
                 {'_count': true}).build();
 
         final result = compiler.compile(query);
 
-        expect(result.sql, contains('GROUP BY "requestStatus"'));
+        expect(result.sql, contains('GROUP BY "inspectionStatus"'));
         expect(result.sql, contains('COUNT(*)'));
       });
 

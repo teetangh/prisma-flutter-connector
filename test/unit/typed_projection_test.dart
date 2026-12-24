@@ -8,62 +8,58 @@ import 'package:prisma_flutter_connector/src/runtime/schema/schema_registry.dart
 
 String _flat(String code) => code.replaceAll(RegExp(r'\s+'), ' ');
 
-/// Registry mirroring slot_repository's chain:
-/// Slot -> appointment (N:1) -> consultation (1:1) -> consultationPlan (1:N).
+/// Registry with a four-model chain:
+/// Shift -> greenhouse (N:1) -> orchid (1:1) -> seedPacket (1:N).
 SchemaRegistry _chainRegistry() {
   final s = SchemaRegistry();
-  s.registerModel(ModelSchema(name: 'Slot', tableName: 'Slot', fields: {
+  s.registerModel(ModelSchema(name: 'Shift', tableName: 'Shift', fields: {
     'id': const FieldInfo(
         name: 'id', columnName: 'id', type: 'String', isId: true),
-    'appointmentId': const FieldInfo(
-        name: 'appointmentId', columnName: 'appointmentId', type: 'String'),
+    'greenhouseId': const FieldInfo(
+        name: 'greenhouseId', columnName: 'greenhouseId', type: 'String'),
   }, relations: {
-    'appointment': RelationInfo.manyToOne(
-        name: 'appointment',
-        targetModel: 'Appointment',
-        foreignKey: 'appointmentId'),
+    'greenhouse': RelationInfo.manyToOne(
+        name: 'greenhouse',
+        targetModel: 'Greenhouse',
+        foreignKey: 'greenhouseId'),
   }));
   s.registerModel(
-      ModelSchema(name: 'Appointment', tableName: 'Appointment', fields: {
+      ModelSchema(name: 'Greenhouse', tableName: 'Greenhouse', fields: {
     'id': const FieldInfo(
         name: 'id', columnName: 'id', type: 'String', isId: true),
   }, relations: {
-    'consultation': RelationInfo.oneToOne(
-        name: 'consultation',
-        targetModel: 'Consultation',
-        foreignKey: 'appointmentId'),
+    'orchid': RelationInfo.oneToOne(
+        name: 'orchid', targetModel: 'Orchid', foreignKey: 'greenhouseId'),
   }));
-  s.registerModel(
-      ModelSchema(name: 'Consultation', tableName: 'Consultation', fields: {
+  s.registerModel(ModelSchema(name: 'Orchid', tableName: 'Orchid', fields: {
     'id': const FieldInfo(
         name: 'id', columnName: 'id', type: 'String', isId: true),
-    'appointmentId': const FieldInfo(
-        name: 'appointmentId', columnName: 'appointmentId', type: 'String'),
-    'requestStatus': const FieldInfo(
-        name: 'requestStatus', columnName: 'requestStatus', type: 'String'),
-  }, relations: {
-    'consultationPlan': RelationInfo.oneToMany(
-        name: 'consultationPlan',
-        targetModel: 'Plan',
-        foreignKey: 'consultationId'),
-  }));
-  s.registerModel(const ModelSchema(name: 'Plan', tableName: 'Plan', fields: {
-    'id': FieldInfo(name: 'id', columnName: 'id', type: 'String', isId: true),
-    'consultationId': FieldInfo(
-        name: 'consultationId', columnName: 'consultationId', type: 'String'),
-    'consultantProfileId': FieldInfo(
-        name: 'consultantProfileId',
-        columnName: 'consultantProfileId',
+    'greenhouseId': const FieldInfo(
+        name: 'greenhouseId', columnName: 'greenhouseId', type: 'String'),
+    'inspectionStatus': const FieldInfo(
+        name: 'inspectionStatus',
+        columnName: 'inspectionStatus',
         type: 'String'),
+  }, relations: {
+    'seedPacket': RelationInfo.oneToMany(
+        name: 'seedPacket', targetModel: 'Packet', foreignKey: 'orchidId'),
+  }));
+  s.registerModel(
+      const ModelSchema(name: 'Packet', tableName: 'Packet', fields: {
+    'id': FieldInfo(name: 'id', columnName: 'id', type: 'String', isId: true),
+    'orchidId':
+        FieldInfo(name: 'orchidId', columnName: 'orchidId', type: 'String'),
+    'masterGrowerId': FieldInfo(
+        name: 'masterGrowerId', columnName: 'masterGrowerId', type: 'String'),
   }));
   return s;
 }
 
 const _innerWhere = {
-  'consultationPlan': {
-    'some': {'consultantProfileId': 'c1'}
+  'seedPacket': {
+    'some': {'masterGrowerId': 'c1'}
   },
-  'requestStatus': {
+  'inspectionStatus': {
     'in': ['PENDING', 'APPROVED']
   },
 };
@@ -75,37 +71,34 @@ void main() {
         SqlCompiler(provider: 'postgresql', schema: _chainRegistry()));
 
     SqlQuery nested() => compiler.compile(JsonQueryBuilder()
-            .model('Slot')
+            .model('Shift')
             .action(QueryAction.findMany)
             .where({
-          'appointment': {
+          'greenhouse': {
             'is': {
-              'consultation': {'is': _innerWhere}
+              'orchid': {'is': _innerWhere}
             }
           }
         }).build());
 
     SqlQuery viaPath() => compiler.compile(JsonQueryBuilder()
-            .model('Slot')
+            .model('Shift')
             .action(QueryAction.findMany)
             .where({
-          '_relationPath': 'appointment.consultation',
+          '_relationPath': 'greenhouse.orchid',
           '_relationWhere': _innerWhere,
         }).build());
 
     test('nested typed shape compiles to correctly-correlated nested EXISTS',
         () {
       final r = nested();
-      // 3 EXISTS levels: appointment -> consultation -> consultationPlan
+      // 3 EXISTS levels: greenhouse -> orchid -> seedPacket
       expect('EXISTS'.allMatches(r.sql).length, 3);
       // each level correlates to its immediate parent alias
-      expect(r.sql, contains('sub_appointment."id" = "Slot"."appointmentId"'));
-      expect(r.sql,
-          contains('sub_consultation."appointmentId" = sub_appointment."id"'));
+      expect(r.sql, contains('sub_greenhouse."id" = "Shift"."greenhouseId"'));
       expect(
-          r.sql,
-          contains(
-              'sub_consultationPlan."consultationId" = sub_consultation."id"'));
+          r.sql, contains('sub_orchid."greenhouseId" = sub_greenhouse."id"'));
+      expect(r.sql, contains('sub_seedPacket."orchidId" = sub_orchid."id"'));
       expect(r.args, equals(['c1', 'PENDING', 'APPROVED']));
     });
 
@@ -116,9 +109,9 @@ void main() {
       // Both are EXISTS-based semijoins over the same tables with the same
       // parameters (structures differ: nested EXISTS vs JOIN-chain EXISTS).
       for (final sql in [a.sql, b.sql]) {
-        expect(sql, contains('"Appointment"'));
-        expect(sql, contains('"Consultation"'));
-        expect(sql, contains('"Plan"'));
+        expect(sql, contains('"Greenhouse"'));
+        expect(sql, contains('"Orchid"'));
+        expect(sql, contains('"Packet"'));
         expect(sql, contains('EXISTS'));
       }
       expect(a.args, equals(b.args));
@@ -128,10 +121,10 @@ void main() {
       final r = nested();
       // sub_<relationName> is unique per level here; a collision could only
       // occur if the SAME relation name repeated along one chain (documented
-      // limitation — not exercised by the app schema).
-      expect(r.sql, contains('sub_appointment'));
-      expect(r.sql, contains('sub_consultation'));
-      expect(r.sql, contains('sub_consultationPlan'));
+      // limitation — not exercised by the example schema).
+      expect(r.sql, contains('sub_greenhouse'));
+      expect(r.sql, contains('sub_orchid'));
+      expect(r.sql, contains('sub_seedPacket'));
     });
   });
 
