@@ -1116,8 +1116,9 @@ class SqlCompiler {
     final where = args['where'] as Map<String, dynamic>?;
     final groupByFields = args['by'] as List<dynamic>? ?? [];
     final agg = args['_aggregate'] as Map<String, dynamic>? ?? {};
-    // TODO: Add HAVING support in future
-    // final having = args['having'] as Map<String, dynamic>?;
+    if (args['having'] != null) {
+      throw UnsupportedError('`having` is not supported on groupBy.');
+    }
     final orderBy = args['orderBy'];
 
     final tableName = _resolveTableName(query.modelName);
@@ -2071,7 +2072,8 @@ RETURNING *
           conditions.add(
             '${_quoteIdentifier(field)} = "$baseAlias".${_quoteIdentifier(refField)}',
           );
-        } else if (value.containsKey('equals')) {
+        } else if (value.containsKey('equals') &&
+            value.keys.every((key) => key == 'equals' || key == 'mode')) {
           // Handle equals operator with parameterized values
           final eqValue = value['equals'];
           final insensitive = _insensitiveMode(value, field);
@@ -2092,7 +2094,7 @@ RETURNING *
           }
         } else {
           throw EmptyFilterException(
-            'The filter "$field" of a computed field compiles to no condition: '
+            'The filter "$field" of a computed field cannot be applied in full: '
             'only a value, `equals` and FieldRef are supported there.',
             field: field,
           );
@@ -2114,18 +2116,8 @@ RETURNING *
     return conditions.join(' AND ');
   }
 
-  /// Detect if a value contains a relation filter operator.
-  ///
-  /// Returns 'some', 'every', or 'none' if found, null otherwise.
-  String? _detectRelationOperator(Map<String, dynamic> value) {
-    if (value.containsKey('some')) return 'some';
-    if (value.containsKey('every')) return 'every';
-    if (value.containsKey('none')) return 'none';
-    // to-one relation operators
-    if (value.containsKey('is')) return 'is';
-    if (value.containsKey('isNot')) return 'isNot';
-    return null;
-  }
+  /// Operators of a relation filter: to-many first, then to-one.
+  static const _relationOperators = {'some', 'every', 'none', 'is', 'isNot'};
 
   /// Known filter operators for scalar fields.
   ///
@@ -2177,6 +2169,19 @@ RETURNING *
         'Valid scalar operators: ${_knownScalarOperators.join(', ')}. '
         'If "$field" is a relation, use FilterOperators.some(), every(), or none().',
       );
+    }
+
+    for (final operator in const ['contains', 'startsWith', 'endsWith']) {
+      final operand = value[operator];
+      if (operand is! Map) continue;
+      final ignored =
+          operand.keys.where((key) => key != 'value' && key != 'mode');
+      if (ignored.isNotEmpty) {
+        throw ArgumentError(
+          'Unknown key "${ignored.join('", "')}" in the "$operator" filter for '
+          'field "$field": only "value" and "mode" are supported there.',
+        );
+      }
     }
 
     if (value['mode'] != null) {
@@ -2367,68 +2372,80 @@ RETURNING *
       if (modelName != null && value is Map<String, dynamic>) {
         final effectiveSchema = schema ?? schemaRegistry;
         final relation = effectiveSchema.getRelation(modelName, field);
-        final relOperator = _detectRelationOperator(value);
 
-        if (relation != null && relOperator != null) {
-          final rawCondition = value[relOperator];
+        if (relation != null) {
+          if (value.isEmpty) refuseEmpty(field);
+          if (!value.keys.any(_relationOperators.contains)) {
+            // Relation field used without some/every/none operator
+            // This is a common mistake that generates invalid SQL
+            throw ArgumentError(
+              'Relation field "$field" on model "$modelName" requires a filter '
+              'operator. Use FilterOperators.some(), every(), or none(). '
+              'Example: {\'$field\': FilterOperators.some({\'fieldName\': value})}. '
+              'For complex OR conditions across relations, use '
+              'FilterOperators.relationPath() instead.',
+            );
+          }
+          final unknownKeys = value.keys
+              .where((key) => !_relationOperators.contains(key))
+              .toList();
+          if (unknownKeys.isNotEmpty) {
+            throw ArgumentError(
+              'Unknown key "${unknownKeys.join('", "')}" in the filter on '
+              'relation "$field" of model "$modelName". Conditions on the '
+              'related record go inside ${_relationOperators.join(', ')}.',
+            );
+          }
+
           // to-one relations use is/isNot; to-many use some/every/none.
           final isToOne = relation.type == RelationType.manyToOne ||
               relation.type == RelationType.oneToOne;
-          if ((relOperator == 'is' || relOperator == 'isNot') && !isToOne) {
-            throw ArgumentError(
-              'Operator "$relOperator" on relation "$field" of model '
-              '"$modelName" is only valid for to-one relations. Use '
-              'some(), every(), or none() for to-many relations.',
-            );
-          }
-          // Map is/isNot (honouring null-target semantics) onto the
-          // some/none EXISTS builders: is:{cond}->EXISTS, is:null->NOT EXISTS,
-          // isNot:{cond}->NOT EXISTS, isNot:null->EXISTS.
-          final String effectiveOp;
-          if (relOperator == 'is') {
-            effectiveOp = rawCondition == null ? 'none' : 'some';
-          } else if (relOperator == 'isNot') {
-            effectiveOp = rawCondition == null ? 'some' : 'none';
-          } else {
-            effectiveOp = relOperator;
-          }
           // Use baseAlias if available, otherwise fall back to parentAlias
           // This ensures relation filters use the correct table alias (e.g., 't0')
           final effectiveParentAlias = baseAlias ?? parentAlias;
-          // Only is / isNot give a null target a meaning. An empty map is
-          // valid for every operator: it means any related record.
-          final isNullTarget = rawCondition == null &&
-              (relOperator == 'is' || relOperator == 'isNot');
-          if (rawCondition is! Map<String, dynamic> && !isNullTarget) {
-            refuseEmpty('$field.$relOperator');
+
+          // Every operator adds its own condition: skipping one would widen
+          // the query.
+          for (final MapEntry(key: relOperator, value: target)
+              in value.entries) {
+            final isToOneOperator =
+                relOperator == 'is' || relOperator == 'isNot';
+            if (isToOneOperator && !isToOne) {
+              throw ArgumentError(
+                'Operator "$relOperator" on relation "$field" of model '
+                '"$modelName" is only valid for to-one relations. Use '
+                'some(), every(), or none() for to-many relations.',
+              );
+            }
+            // Only is / isNot give a null target a meaning. An empty map is
+            // valid for every operator: it means any related record.
+            if (target is! Map<String, dynamic> &&
+                !(target == null && isToOneOperator)) {
+              refuseEmpty('$field.$relOperator');
+            }
+            // Map is/isNot (honouring null-target semantics) onto the
+            // some/none EXISTS builders: is:{cond}->EXISTS, is:null->NOT
+            // EXISTS, isNot:{cond}->NOT EXISTS, isNot:null->EXISTS.
+            final effectiveOp = switch (relOperator) {
+              'is' => target == null ? 'none' : 'some',
+              'isNot' => target == null ? 'some' : 'none',
+              _ => relOperator,
+            };
+            final (clause, vals, typs) = _buildRelationFilterClause(
+              parentModel: modelName,
+              parentAlias: effectiveParentAlias,
+              relationName: field,
+              relation: relation,
+              operator: effectiveOp,
+              whereCondition: target is Map<String, dynamic> ? target : {},
+              startIndex: paramIndex,
+            );
+            conditions.add(clause);
+            values.addAll(vals);
+            types.addAll(typs);
+            paramIndex += vals.length;
           }
-          final (clause, vals, typs) = _buildRelationFilterClause(
-            parentModel: modelName,
-            parentAlias: effectiveParentAlias,
-            relationName: field,
-            relation: relation,
-            operator: effectiveOp,
-            whereCondition:
-                rawCondition is Map<String, dynamic> ? rawCondition : {},
-            startIndex: paramIndex,
-          );
-          conditions.add(clause);
-          values.addAll(vals);
-          types.addAll(typs);
-          paramIndex += vals.length;
           continue;
-        } else if (relation != null && value.isEmpty) {
-          refuseEmpty(field);
-        } else if (relation != null && relOperator == null) {
-          // Relation field used without some/every/none operator
-          // This is a common mistake that generates invalid SQL
-          throw ArgumentError(
-            'Relation field "$field" on model "$modelName" requires a filter '
-            'operator. Use FilterOperators.some(), every(), or none(). '
-            'Example: {\'$field\': FilterOperators.some({\'fieldName\': value})}. '
-            'For complex OR conditions across relations, use '
-            'FilterOperators.relationPath() instead.',
-          );
         }
       }
 
@@ -2786,21 +2803,23 @@ RETURNING *
     );
     final parentRef = parentAlias.isNotEmpty ? parentAlias : parentTable;
 
+    // A relation nested in itself needs an alias other than its parent's, or
+    // the join condition would compare the inner row with itself.
+    var targetAlias = 'sub_$relationName';
+    if (targetAlias == parentAlias) targetAlias = '${targetAlias}_';
+
     // Build subquery WHERE clause for the target model
     final (subWhere, subVals, subTypes) = _buildWhereClause(
       whereCondition,
       startIndex: paramIndex,
       modelName: relation.targetModel,
-      parentAlias: 'sub_$relationName',
+      parentAlias: targetAlias,
     );
     values.addAll(subVals);
     types.addAll(subTypes);
     paramIndex += subVals.length;
 
     // Build the EXISTS clause based on relation type
-    // The targetAlias must match the parentAlias passed to _buildWhereClause above
-    // so that nested relation filters can reference this table by alias.
-    final targetAlias = 'sub_$relationName';
     String existsClause;
 
     switch (relation.type) {
@@ -3321,6 +3340,11 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
 
     // Address the target: `col #> $1::text[]` (jsonb) or `col #>> $1::text[]` (text).
     final path = filter['path'];
+    if (path is! List && filter.containsKey('path')) {
+      throw ArgumentError(
+        'The JSON filter `path` must be a list of keys, got: $path.',
+      );
+    }
     final hasPath = path is List && path.isNotEmpty;
     String? pathPlaceholder;
     String getPathPlaceholder() {

@@ -237,6 +237,12 @@ class RelationCompiler {
         '"$relationName". Reduce nesting or split into separate queries.',
       );
     }
+    if (includeValue is Map<String, dynamic> && includeValue['where'] != null) {
+      throw UnsupportedError(
+        'A `where` on the included relation "$relationName" is not supported. '
+        'Query the related model with its own `where` instead.',
+      );
+    }
     final targetModel = _schema.getModel(relation.targetModel);
     if (targetModel == null) return null;
 

@@ -203,6 +203,15 @@ class CbFilterTypesGenerator {
         ..body = Code(toJsonBody))));
   }
 
+  /// Operator names the SQL compiler reads, where the Dart name differs.
+  static const _jsonKeys = {
+    'in_': 'in',
+    'stringContains': 'string_contains',
+    'stringStartsWith': 'string_starts_with',
+    'stringEndsWith': 'string_ends_with',
+    'arrayContains': 'array_contains',
+  };
+
   /// Generate toJson body for a filter class.
   String _filterToJsonBody(List<Parameter> params) {
     final entries = <String>[];
@@ -214,7 +223,7 @@ class CbFilterTypesGenerator {
         entries.add("if (isNull == false) 'isNotNull': true");
         continue;
       }
-      final jsonKey = name == 'in_' ? 'in' : name;
+      final jsonKey = _jsonKeys[name] ?? name;
       final typeStr = p.type?.symbol ?? '';
       entries.add(
           "if ($name != null) '$jsonKey': ${_filterValueExpr(name, typeStr)}");
