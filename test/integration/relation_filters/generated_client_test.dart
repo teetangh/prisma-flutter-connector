@@ -102,6 +102,8 @@ void main() {
           'JsonFilter stringStartsWith': ['p1'],
           'JsonFilter stringEndsWith': ['p1'],
           'JsonFilter arrayContains': ['p1'],
+          'JsonFilter isNull': ['p2', 'p3', 'p4', 'p5'],
+          'JsonFilter isNull false': ['p1'],
         },
       };
 
@@ -371,6 +373,8 @@ Future<void> main(List<String> args) async {
       'stringStartsWith': JsonFilter(path: light, stringStartsWith: 'sh'),
       'stringEndsWith': JsonFilter(path: light, stringEndsWith: 'de'),
       'arrayContains': JsonFilter(path: ['uses'], arrayContains: ['gift']),
+      'isNull': JsonFilter(path: ['uses'], isNull: true),
+      'isNull false': JsonFilter(path: ['uses'], isNull: false),
     };
     for (final entry in filters.entries) {
       await attempt('JsonFilter ${entry.key}',

@@ -179,6 +179,7 @@ class SqlCompiler {
 
   /// Compile a JSON query to SQL.
   SqlQuery compile(JsonQuery query) {
+    _refuseIgnoredArguments(query);
     switch (query.action) {
       case 'findUnique':
       case 'findUniqueOrThrow':
@@ -225,6 +226,37 @@ class SqlCompiler {
       default:
         throw UnsupportedError('Action ${query.action} not yet implemented');
     }
+  }
+
+  /// Refuse the arguments that select or limit rows on actions that cannot
+  /// apply them: a `deleteMany` that ignores `take` deletes every match.
+  ///
+  /// `orderBy` is accepted on `count`, where it cannot change the result.
+  void _refuseIgnoredArguments(JsonQuery query) {
+    final isCount = query.action == 'count';
+    if (!isCount &&
+        !const {'update', 'updateMany', 'delete', 'deleteMany'}
+            .contains(query.action)) {
+      return;
+    }
+
+    final args = query.args.arguments ?? const {};
+    final ignored = [
+      for (final name in const ['take', 'skip', 'cursor', 'distinct'])
+        if (args[name] != null && args[name] != false) '`$name`',
+      if (!isCount && args['orderBy'] != null) '`orderBy`',
+    ];
+    if (ignored.isEmpty) return;
+    final advice = isCount
+        ? 'Leave it out to count every match, or use findMany and count the '
+            'rows it returns.'
+        : 'To limit the write, select the rows with findMany first and pass '
+            'their keys, for example `{\'id\': {\'in\': ids}}`.';
+    throw UnsupportedError(
+      '${ignored.join(', ')} is not supported on ${query.modelName}.'
+      '${query.action}: the query would run on every row that matches `where`. '
+      '$advice',
+    );
   }
 
   /// Whether [action] is a find that must be addressed by a unique key.
@@ -971,7 +1003,7 @@ class SqlCompiler {
               filterValues,
               filterTypes,
             );
-            filterParamIndex += filter.length;
+            filterParamIndex = whereArgs.length + filterValues.length + 1;
             functions.add(
               'COUNT(*) FILTER (WHERE $filterClause) AS ${_quoteIdentifier(alias)}',
             );
@@ -1006,7 +1038,7 @@ class SqlCompiler {
               filterValues,
               filterTypes,
             );
-            filterParamIndex += filter.length;
+            filterParamIndex = whereArgs.length + filterValues.length + 1;
             functions.add(
               'AVG(${_quoteIdentifier(col(field))}) FILTER (WHERE $filterClause) AS ${_quoteIdentifier(alias)}',
             );
@@ -1083,6 +1115,15 @@ class SqlCompiler {
     for (final entry in filter.entries) {
       final field = entry.key;
       final value = entry.value;
+      if (value is Map<String, dynamic> &&
+          value.isNotEmpty &&
+          value.keys.every(_nullChecks.contains)) {
+        for (final MapEntry(key: operator, value: operand) in value.entries) {
+          conditions.add(
+              _nullCheck(_quoteIdentifier(field), operator, operand, field));
+        }
+        continue;
+      }
       conditions
           .add('${_quoteIdentifier(field)} = ${_placeholder(paramIndex++)}');
       values.add(value);
@@ -2072,12 +2113,17 @@ RETURNING *
           conditions.add(
             '${_quoteIdentifier(field)} = "$baseAlias".${_quoteIdentifier(refField)}',
           );
-        } else if (value.containsKey('equals') &&
-            value.keys.every((key) => key == 'equals' || key == 'mode')) {
+        } else if (value.keys.any((key) => key != 'mode') &&
+            value.keys.every((key) =>
+                key == 'equals' ||
+                key == 'mode' ||
+                _nullChecks.contains(key))) {
           // Handle equals operator with parameterized values
           final eqValue = value['equals'];
           final insensitive = _insensitiveMode(value, field);
-          if (eqValue == null) {
+          if (!value.containsKey('equals')) {
+            // Only null checks, added below.
+          } else if (eqValue == null) {
             conditions.add('${_quoteIdentifier(field)} IS NULL');
           } else if (insensitive) {
             args.add(_insensitiveOperand(eqValue, field, 'equals'));
@@ -2092,10 +2138,15 @@ RETURNING *
             conditions.add(
                 '${_quoteIdentifier(field)} = ${_placeholder(paramIndex)}');
           }
+          for (final operator in value.keys.where(_nullChecks.contains)) {
+            conditions.add(_nullCheck(
+                _quoteIdentifier(field), operator, value[operator], field));
+          }
         } else {
           throw EmptyFilterException(
             'The filter "$field" of a computed field cannot be applied in full: '
-            'only a value, `equals` and FieldRef are supported there.',
+            'only a value, `equals`, `isNull`, `isNotNull` and FieldRef are '
+            'supported there.',
             field: field,
           );
         }
@@ -2197,6 +2248,44 @@ RETURNING *
         );
       }
     }
+  }
+
+  /// Operators that test a column for NULL.
+  static const _nullChecks = {'isNull', 'isNotNull'};
+
+  /// Compile `isNull` / `isNotNull` on [expression]. False is the opposite of
+  /// true: `isNull: false` means IS NOT NULL.
+  String _nullCheck(
+    String expression,
+    String operator,
+    Object? value,
+    String field, {
+    String? modelName,
+  }) {
+    final wanted = _boolOperand(value, field, operator, modelName: modelName);
+    return wanted == (operator == 'isNull')
+        ? '$expression IS NULL'
+        : '$expression IS NOT NULL';
+  }
+
+  /// The operand of an operator that takes true or false. Any other value is
+  /// refused instead of being read as one of them.
+  bool _boolOperand(
+    Object? value,
+    String field,
+    String operator, {
+    String? modelName,
+  }) {
+    if (value is bool) return value;
+    if (value == null) {
+      throw EmptyFilterException.forFilter(field, model: modelName);
+    }
+    throw InvalidFieldValueException(
+      'Filter "$operator" on "$field" takes true or false.',
+      field: field,
+      value: value,
+      expectedType: 'bool',
+    );
   }
 
   /// Operators of a scalar-list (array column) filter.
@@ -2462,8 +2551,9 @@ RETURNING *
         // JSON(B) column filters (#69): detected by a `path` key or a
         // JSON-specific operator. Handled before scalar validation.
         if (_isJsonFilter(value)) {
-          final (jc, jv, jt) =
-              _buildJsonCondition(columnName, value, paramIndex);
+          final (jc, jv, jt) = _buildJsonCondition(
+              columnName, value, paramIndex,
+              field: field, modelName: modelName);
           if (jc.isEmpty) refuseEmpty(field);
           conditions.add(jc);
           values.addAll(jv);
@@ -2591,6 +2681,7 @@ RETURNING *
                   op.value is Map && op.value['mode'] == 'insensitive';
               final containsValue =
                   op.value is Map ? op.value['value'] : op.value;
+              if (containsValue == null) refuseEmpty(field);
               final containsOp = insensitive ||
                       containsInsensitive && _supportsInsensitiveMode()
                   ? 'ILIKE'
@@ -2607,6 +2698,7 @@ RETURNING *
                   op.value is Map && op.value['mode'] == 'insensitive';
               final startsWithValue =
                   op.value is Map ? op.value['value'] : op.value;
+              if (startsWithValue == null) refuseEmpty(field);
               final startsWithOp = insensitive ||
                       startsWithInsensitive && _supportsInsensitiveMode()
                   ? 'ILIKE'
@@ -2623,6 +2715,7 @@ RETURNING *
                   op.value is Map && op.value['mode'] == 'insensitive';
               final endsWithValue =
                   op.value is Map ? op.value['value'] : op.value;
+              if (endsWithValue == null) refuseEmpty(field);
               final endsWithOp = insensitive ||
                       endsWithInsensitive && _supportsInsensitiveMode()
                   ? 'ILIKE'
@@ -2636,13 +2729,9 @@ RETURNING *
             // ==================== NULL-Coalescing Operators ====================
 
             case 'isNull':
-              // Generates: field IS NULL
-              conditions.add('$columnName IS NULL');
-              break;
-
             case 'isNotNull':
-              // Generates: field IS NOT NULL
-              conditions.add('$columnName IS NOT NULL');
+              conditions.add(_nullCheck(columnName, op.key, op.value, field,
+                  modelName: modelName));
               break;
 
             case 'notInOrNull':
@@ -2719,7 +2808,8 @@ RETURNING *
               break;
 
             case 'hasSome':
-              final some = (op.value as List?) ?? const [];
+              if (op.value == null) refuseEmpty(field);
+              final some = op.value as List;
               if (some.isEmpty) {
                 conditions.add('(1=0)'); // overlaps nothing
               } else {
@@ -2746,7 +2836,8 @@ RETURNING *
               break;
 
             case 'isEmpty':
-              final wantEmpty = op.value == true;
+              final wantEmpty =
+                  _boolOperand(op.value, field, op.key, modelName: modelName);
               conditions.add(wantEmpty
                   ? 'COALESCE(cardinality($columnName), 0) = 0'
                   : 'COALESCE(cardinality($columnName), 0) > 0');
@@ -3325,8 +3416,10 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
   (String, List<dynamic>, List<ArgType>) _buildJsonCondition(
     String columnName,
     Map<String, dynamic> filter,
-    int startIndex,
-  ) {
+    int startIndex, {
+    required String field,
+    String? modelName,
+  }) {
     if (provider != 'postgresql' && provider != 'supabase') {
       throw UnsupportedError(
         'JSON filters are only supported on PostgreSQL/Supabase.',
@@ -3362,9 +3455,20 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
         : '$columnName #>> ${getPathPlaceholder()}';
 
     for (final entry in filter.entries) {
+      if (entry.value == null && entry.key.startsWith('string_')) {
+        throw EmptyFilterException.forFilter(field, model: modelName);
+      }
       switch (entry.key) {
         case 'path':
           break; // addressing only
+        case 'isNull':
+        case 'isNotNull':
+          // SQL NULL: the column is NULL or the path is absent. A stored JSON
+          // `null` is a value; `equals: null` matches it.
+          parts.add(_nullCheck(
+              '(${jsonbExpr()})', entry.key, entry.value, field,
+              modelName: modelName));
+          break;
         case 'equals':
           parts.add('${jsonbExpr()} = ${_placeholder(paramIndex++)}::jsonb');
           values.add(jsonEncode(entry.value));
