@@ -96,7 +96,6 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
         _normalizeForJson(),
         if (hasUniqueFields) _whereUniqueToJson(modelName),
         _whereToJson(modelName),
-        _orderByToJson(modelName),
       ]));
   }
 
@@ -154,7 +153,12 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
 
   Method _findFirst(String m, String t) => Method((b) => b
     ..name = 'findFirst'
-    ..docs.add('/// Find the first $m matching criteria')
+    ..docs.addAll([
+      '/// Find the first $m matching criteria',
+      '///',
+      '/// [orderBy] takes a [${m}OrderByInput], a map such as',
+      "/// `{'id': 'desc'}`, or a list of these, sorted by the first item first.",
+    ])
     ..modifier = MethodModifier.async
     ..returns = refer('Future<$m?>')
     ..optionalParameters.addAll([
@@ -165,7 +169,7 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
       Parameter((p) => p
         ..name = 'orderBy'
         ..named = true
-        ..type = refer('${m}OrderByInput?')),
+        ..type = refer('dynamic')),
       Parameter((p) => p
         ..name = 'include'
         ..named = true
@@ -177,7 +181,7 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
           .action(QueryAction.findFirst);
 
       if (where != null) queryBuilder.where(_whereToJson(where));
-      if (orderBy != null) queryBuilder.orderBy(_orderByToJson(orderBy));
+      if (orderBy != null) queryBuilder.orderBy(orderBy);
       if (include != null) queryBuilder.include(include.toJson());
 
       final result = await _executor.executeQueryAsSingleMap(queryBuilder.build());
@@ -186,7 +190,12 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
 
   Method _findFirstOrThrow(String m) => Method((b) => b
     ..name = 'findFirstOrThrow'
-    ..docs.add('/// Find the first $m matching criteria, or throw if none')
+    ..docs.addAll([
+      '/// Find the first $m matching criteria, or throw if none',
+      '///',
+      '/// [orderBy] takes a [${m}OrderByInput], a map such as',
+      "/// `{'id': 'desc'}`, or a list of these, sorted by the first item first.",
+    ])
     ..modifier = MethodModifier.async
     ..returns = refer('Future<$m>')
     ..optionalParameters.addAll([
@@ -197,7 +206,7 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
       Parameter((p) => p
         ..name = 'orderBy'
         ..named = true
-        ..type = refer('${m}OrderByInput?')),
+        ..type = refer('dynamic')),
       Parameter((p) => p
         ..name = 'include'
         ..named = true
@@ -214,7 +223,12 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
 
   Method _findMany(String m, String t, bool hasUniqueFields) => Method((b) => b
     ..name = 'findMany'
-    ..docs.add('/// Find multiple ${m}s with optional filters')
+    ..docs.addAll([
+      '/// Find multiple ${m}s with optional filters',
+      '///',
+      '/// [orderBy] takes a [${m}OrderByInput], a map such as',
+      "/// `{'id': 'desc'}`, or a list of these, sorted by the first item first.",
+    ])
     ..modifier = MethodModifier.async
     ..returns = refer('Future<List<$m>>')
     ..optionalParameters.addAll([
@@ -266,9 +280,7 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
           .action(QueryAction.findMany);
 
       if (where != null) queryBuilder.where(_whereToJson(where));
-      if (orderBy is Map<String, dynamic>) queryBuilder.orderBy(orderBy);
-      if (orderBy is List) queryBuilder.orderBy(orderBy);
-      if (orderBy is ${m}OrderByInput) queryBuilder.orderBy(_orderByToJson(orderBy));
+      if (orderBy != null) queryBuilder.orderBy(orderBy);
       if (take != null) queryBuilder.take(take);
       if (skip != null) queryBuilder.skip(skip);
       ${hasUniqueFields ? 'if (cursor != null) queryBuilder.cursor(_whereUniqueToJson(cursor));' : ''}
@@ -293,6 +305,9 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
           '/// (`select:`/`distinctOn:`), computed correlated subqueries, and',
           '/// include-with-select. Rows may be partial, so they are not',
           '/// hydrated into typed models.',
+          '///',
+          '/// [orderBy] takes a [${m}OrderByInput], a map such as',
+          "/// `{'id': 'desc'}`, or a list of these, sorted by the first item first.",
         ])
         ..modifier = MethodModifier.async
         ..returns = refer('Future<List<Map<String, dynamic>>>')
@@ -345,9 +360,7 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
           .action(QueryAction.findMany);
 
       if (where != null) queryBuilder.where(_whereToJson(where));
-      if (orderBy is Map<String, dynamic>) queryBuilder.orderBy(orderBy);
-      if (orderBy is List) queryBuilder.orderBy(orderBy);
-      if (orderBy is ${m}OrderByInput) queryBuilder.orderBy(_orderByToJson(orderBy));
+      if (orderBy != null) queryBuilder.orderBy(orderBy);
       if (take != null) queryBuilder.take(take);
       if (skip != null) queryBuilder.skip(skip);
       ${hasUniqueFields ? 'if (cursor != null) queryBuilder.cursor(_whereUniqueToJson(cursor));' : ''}
@@ -403,9 +416,7 @@ extension _${modelName}ExecutorMutationAsMap on BaseExecutor {
           .action(QueryAction.findFirst);
 
       if (where != null) queryBuilder.where(_whereToJson(where));
-      if (orderBy is Map<String, dynamic>) queryBuilder.orderBy(orderBy);
-      if (orderBy is List) queryBuilder.orderBy(orderBy);
-      if (orderBy is ${m}OrderByInput) queryBuilder.orderBy(_orderByToJson(orderBy));
+      if (orderBy != null) queryBuilder.orderBy(orderBy);
       if (include != null) queryBuilder.include(include.toJson());
       if (select != null && select.isNotEmpty) {
         queryBuilder.selectFields([for (final f in select) f.fieldName]);
@@ -980,26 +991,6 @@ $mutationBlock
       ..name = 'where'
       ..type = refer('${m}WhereInput')))
     ..body = Code('return where.toJson();'));
-
-  Method _orderByToJson(String m) => Method((b) => b
-    ..name = '_orderByToJson'
-    ..docs.add('/// Convert OrderByInput to JSON for JsonQueryBuilder')
-    ..returns = refer('Map<String, dynamic>')
-    ..requiredParameters.add(Parameter((p) => p
-      ..name = 'orderBy'
-      ..type = refer('${m}OrderByInput')))
-    ..body = Code('''
-      final json = orderBy.toJson();
-      final result = <String, dynamic>{};
-
-      for (final entry in json.entries) {
-        if (entry.value != null) {
-          result[entry.key] = entry.value.toString().split('.').last;
-        }
-      }
-
-      return result;
-    '''));
 
   /// Generate all delegate files.
   Map<String, String> generateAll() {

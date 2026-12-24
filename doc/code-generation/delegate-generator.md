@@ -19,7 +19,7 @@ class UserDelegate {
   /// Find multiple records
   Future<List<User>> findMany({
     UserWhereInput? where,
-    UserOrderByInput? orderBy,
+    dynamic orderBy, // UserOrderByInput, a map, or a list of these
     int? take,
     int? skip,
   });
@@ -32,7 +32,7 @@ class UserDelegate {
   /// Find first matching record
   Future<User?> findFirst({
     UserWhereInput? where,
-    UserOrderByInput? orderBy,
+    dynamic orderBy, // UserOrderByInput, a map, or a list of these
   });
 
   /// Create a new record

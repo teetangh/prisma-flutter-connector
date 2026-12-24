@@ -178,10 +178,7 @@ class RelationCompiler {
       if (relationValue == false) continue;
 
       final relation = _schema.getRelation(baseModel, relationName);
-      if (relation == null) {
-        // Unknown relation, skip
-        continue;
-      }
+      if (relation == null) _refuseUnknownRelation(baseModel, relationName);
 
       final result = _compileRelation(
         relation: relation,
@@ -204,6 +201,34 @@ class RelationCompiler {
       joinClauses: joins.join(' '),
       columnAliases: aliases,
       includedRelations: includedRelations,
+    );
+  }
+
+  Never _refuseUnknownRelation(String modelName, String relationName) =>
+      throw ArgumentError(
+        'Cannot include "$relationName": $modelName has no such relation.',
+      );
+
+  /// Refuse the options of an `include` that would be ignored.
+  void _checkIncludeOptions(String relationName, dynamic value) {
+    if (value == null || value is bool) return;
+    if (value is! Map<String, dynamic> ||
+        value['select'] is! Map<String, dynamic>?) {
+      throw ArgumentError(
+        'Cannot read the include of "$relationName": it takes true, false, or '
+        'a map whose `select` is a map of field names.',
+      );
+    }
+    final ignored = value.entries
+        .where((e) =>
+            e.value != null &&
+            !const {'select', 'include', '_joinType'}.contains(e.key))
+        .map((e) => '`${e.key}`')
+        .join(', ');
+    if (ignored.isEmpty) return;
+    throw UnsupportedError(
+      '$ignored on the included relation "$relationName" is not supported. '
+      'Query the related model on its own instead.',
     );
   }
 
@@ -237,12 +262,7 @@ class RelationCompiler {
         '"$relationName". Reduce nesting or split into separate queries.',
       );
     }
-    if (includeValue is Map<String, dynamic> && includeValue['where'] != null) {
-      throw UnsupportedError(
-        'A `where` on the included relation "$relationName" is not supported. '
-        'Query the related model with its own `where` instead.',
-      );
-    }
+    _checkIncludeOptions(relationName, includeValue);
     final targetModel = _schema.getModel(relation.targetModel);
     if (targetModel == null) return null;
 
@@ -307,26 +327,28 @@ class RelationCompiler {
       final nestedInclude = includeValue['include'] as Map<String, dynamic>?;
       if (nestedInclude != null) {
         for (final nested in nestedInclude.entries) {
+          if (nested.value == false) continue;
           final nestedRelation = _schema.getRelation(
             relation.targetModel,
             nested.key,
           );
-          if (nestedRelation != null) {
-            final nestedResult = _compileRelation(
-              relation: nestedRelation,
-              relationName: '$relationName.${nested.key}',
-              fieldName: nested.key,
-              parentModel: relation.targetModel,
-              parentAlias: tableAlias,
-              includeValue: nested.value,
-              aliases: aliases,
-              depth: depth + 1,
-            );
-            if (nestedResult != null) {
-              nestedIncludes.add(nestedResult.includedRelation);
-              // FIX: Include the nested JOIN clause in the output
-              nestedJoins.add(nestedResult.joinClause);
-            }
+          if (nestedRelation == null) {
+            _refuseUnknownRelation(relation.targetModel, nested.key);
+          }
+          final nestedResult = _compileRelation(
+            relation: nestedRelation,
+            relationName: '$relationName.${nested.key}',
+            fieldName: nested.key,
+            parentModel: relation.targetModel,
+            parentAlias: tableAlias,
+            includeValue: nested.value,
+            aliases: aliases,
+            depth: depth + 1,
+          );
+          if (nestedResult != null) {
+            nestedIncludes.add(nestedResult.includedRelation);
+            // FIX: Include the nested JOIN clause in the output
+            nestedJoins.add(nestedResult.joinClause);
           }
         }
       }
