@@ -239,7 +239,9 @@ class JsonQueryBuilder {
     return this;
   }
 
-  /// Set ordering. Accepts a Map for single-column or List<Map> for multi-column sorting.
+  /// Set the order of the rows: a map (`{'name': 'desc'}`), a generated
+  /// `*OrderByInput`, or a list of these, sorted by the first item first.
+  /// Compiling the query throws on anything else.
   JsonQueryBuilder orderBy(dynamic order) {
     _orderBy = order;
     return this;
@@ -334,6 +336,14 @@ class JsonQueryBuilder {
     return this;
   }
 
+  void _refuseUnreadableInclude(MapEntry<String, dynamic> entry) {
+    if (entry.value == null || entry.value == false) return;
+    throw ArgumentError(
+      'Cannot read the include of "${entry.key}": it takes true, false or a '
+      'map. Pass a generated include as `include.toJson()`.',
+    );
+  }
+
   JsonQuery build() {
     if (_modelName == null) {
       throw StateError('Model name is required');
@@ -376,6 +386,11 @@ class JsonQueryBuilder {
         for (final entry in _select!.entries) {
           if (entry.value == true) {
             fields[entry.key] = const JsonFieldSelection();
+          } else if (entry.value != null && entry.value != false) {
+            throw ArgumentError(
+              'Cannot read the select of "${entry.key}": it takes true or '
+              'false. To select fields of a relation, use include.',
+            );
           }
         }
       }
@@ -392,6 +407,8 @@ class JsonQueryBuilder {
               arguments: entry.value as Map<String, dynamic>,
               selection: const JsonSelection(scalars: true),
             );
+          } else {
+            _refuseUnreadableInclude(entry);
           }
         }
       }
@@ -414,6 +431,8 @@ class JsonQueryBuilder {
               arguments: finalArgs,
               selection: const JsonSelection(scalars: true),
             );
+          } else {
+            _refuseUnreadableInclude(entry);
           }
         }
       }

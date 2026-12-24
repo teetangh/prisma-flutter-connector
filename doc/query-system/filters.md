@@ -218,6 +218,17 @@ UserOrderByInput(
 )
 ```
 
+To sort by several fields, pass a list. The first item is applied first:
+
+```dart
+await prisma.plant.findMany(
+  orderBy: const [
+    PlantOrderByInput(name: SortOrder.asc),
+    PlantOrderByInput(id: SortOrder.desc),
+  ],
+);
+```
+
 ## Combining Filters
 
 Multiple conditions are ANDed:

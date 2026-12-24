@@ -336,6 +336,13 @@ class SqlCompiler {
         }
       }
     } else {
+      if (hasRelations) {
+        throw ArgumentError(
+          'Cannot include "${include.keys.join('", "')}": the model '
+          '${query.modelName} is not in the schema registry, so its relations '
+          'are unknown.',
+        );
+      }
       // Simple select without relations
       if (hasSelectFields) {
         if (needsAlias) {
@@ -378,6 +385,11 @@ class SqlCompiler {
     final take = args['take'] as int?;
     final skip = args['skip'] as int?;
     final cursor = args['cursor'];
+    if (cursor != null && cursor is! Map<String, dynamic>) {
+      throw ArgumentError(
+        '`cursor` must be a map of a unique key, got: ${cursor.runtimeType}.',
+      );
+    }
     final hasCursor = cursor is Map<String, dynamic> && cursor.isNotEmpty;
     final hasPagination = take != null || skip != null || hasCursor;
     final useParentSubquery = !single &&
@@ -1228,9 +1240,18 @@ class SqlCompiler {
           ' GROUP BY ${groupByFields.map((f) => _quoteIdentifier(col(f))).join(', ')}');
     }
 
-    if (orderBy != null) {
-      sql.write(
-          ' ORDER BY ${_buildOrderByClause(orderBy, modelName: query.modelName)}');
+    final orderByClause = _buildOrderByClause(
+      orderBy,
+      modelName: query.modelName,
+      resultColumns: {
+        if (agg['_count'] == true) '_count',
+        for (final op in const ['_avg', '_sum', '_min', '_max'])
+          if (agg[op] is Map)
+            for (final field in (agg[op] as Map).keys) '${op}_$field',
+      },
+    );
+    if (orderByClause.isNotEmpty) {
+      sql.write(' ORDER BY $orderByClause');
     }
 
     return SqlQuery(
@@ -3270,34 +3291,25 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
   /// Supports both simple and extended syntax:
   /// - Simple: `{'field': 'desc'}` or `{'field': 'asc'}`
   /// - Extended: `{'field': {'sort': 'desc', 'nulls': 'last'}}`
+  /// - A generated `*OrderByInput`, or a list of any of these
   ///
   /// The `nulls` option is only supported on PostgreSQL/Supabase.
   /// On other databases, it is silently ignored.
   ///
   /// [baseAlias] - If provided, column names are prefixed with this alias
   ///   to disambiguate when JOINs are present.
+  /// [resultColumns] - Names of the result that can be sorted by beside the
+  ///   fields of the model.
   String _buildOrderByClause(dynamic orderBy,
-      {String? baseAlias, String? modelName}) {
-    if (orderBy == null) return '';
-
-    // Support List<Map> for multi-column sorting
-    if (orderBy is List) {
-      final parts = <String>[];
-      for (final item in orderBy) {
-        if (item is Map<String, dynamic>) {
-          final clause = _buildOrderByClause(item,
-              baseAlias: baseAlias, modelName: modelName);
-          if (clause.isNotEmpty) parts.add(clause);
-        }
-      }
-      return parts.join(', ');
-    }
-
-    if (orderBy is! Map<String, dynamic> || orderBy.isEmpty) return '';
-
+      {String? baseAlias,
+      String? modelName,
+      Set<String> resultColumns = const {}}) {
     final clauses = <String>[];
 
-    for (final entry in orderBy.entries) {
+    for (final entry in _orderByEntries(orderBy)) {
+      if (baseAlias == null && !resultColumns.contains(entry.key)) {
+        _refuseUnknownSortField(entry.key, modelName);
+      }
       // Resolve @map-ed Dart field names to column names (pass-through for
       // keys that are already column names). Prefix with table alias if
       // baseAlias is provided.
@@ -3334,6 +3346,67 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
     return clauses.join(', ');
   }
 
+  /// The (field, direction) entries of an `orderBy`, in order. Null, an empty
+  /// list and an input with nothing set have none.
+  ///
+  /// Anything that cannot be read throws [InvalidFieldValueException]: skipping
+  /// it would return the rows in an arbitrary order.
+  List<MapEntry<String, dynamic>> _orderByEntries(dynamic orderBy) {
+    if (orderBy == null) return const [];
+    if (orderBy is List) {
+      return [for (final item in orderBy) ..._orderByItem(item).entries];
+    }
+    return _orderByItem(orderBy).entries.toList();
+  }
+
+  Map<String, dynamic> _orderByItem(dynamic item) {
+    if (item is Map<String, dynamic>) return item;
+    if (item is Object && item is! Map && item is! Iterable) {
+      // Generated order inputs share no type with the runtime, only `toJson`.
+      dynamic json;
+      try {
+        json = (item as dynamic).toJson();
+      } on NoSuchMethodError {
+        json = null;
+      }
+      if (json is Map<String, dynamic>) {
+        return {
+          for (final entry in json.entries)
+            if (entry.value != null) entry.key: entry.value,
+        };
+      }
+    }
+    throw InvalidFieldValueException(
+      'Cannot sort by a value of type ${item.runtimeType}: `orderBy` takes a '
+      'map such as {\'name\': \'desc\'}, a generated OrderByInput, or a list '
+      'of these.',
+      value: item,
+      expectedType: 'Map<String, dynamic> | OrderByInput | List of these',
+    );
+  }
+
+  /// Refuse a sort field that is not in the model, on SQLite only: it reads an
+  /// unknown double-quoted name as text, so the rows would come back unsorted.
+  /// The other databases report the unknown column themselves.
+  void _refuseUnknownSortField(String field, String? modelName) {
+    if (provider != 'sqlite' || modelName == null) return;
+    final fields =
+        (schema ?? schemaRegistry).getModel(modelName)?.scalarFields ??
+            const [];
+    if (fields.isEmpty || fields.any((f) => f.name == field)) return;
+    // SQLite column names ignore case, and every table can have a row id.
+    final column = field.toLowerCase();
+    if (const {'rowid', 'oid', '_rowid_'}.contains(column) ||
+        fields.any((f) => f.columnName.toLowerCase() == column)) {
+      return;
+    }
+    throw InvalidFieldValueException(
+      'Cannot sort $modelName by "$field": the model has no such field.',
+      value: field,
+      expectedType: 'a field of $modelName',
+    );
+  }
+
   /// Map a sort direction to its SQL keyword.
   ///
   /// Accepts `'asc'` / `'desc'` (any case) or an enum whose `name` is one of
@@ -3363,6 +3436,16 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
   /// extended form defaults to ascending when `sort` is left out.
   String _entryDirection(Object? value, String field) {
     if (value is Map) {
+      final unknown =
+          value.keys.where((key) => key != 'sort' && key != 'nulls');
+      if (unknown.isNotEmpty) {
+        throw InvalidFieldValueException(
+          'Unknown key "${unknown.join('", "')}" in the sort of "$field": only '
+          '"sort" and "nulls" are supported there.',
+          value: value,
+          expectedType: '{sort, nulls}',
+        );
+      }
       final sort = value['sort'];
       return sort == null ? 'ASC' : _sortDirection(sort, field);
     }
@@ -3517,26 +3600,6 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
     return (clause, values, types);
   }
 
-  /// Normalize `orderBy` (Map or List<Map>) into an ordered list of
-  /// (fieldName, isDescending) pairs, preserving declaration order.
-  List<(String, bool)> _normalizeOrderBy(dynamic orderBy) {
-    final result = <(String, bool)>[];
-    void addMap(Map<String, dynamic> m) {
-      for (final e in m.entries) {
-        result.add((e.key, _entryDirection(e.value, e.key) == 'DESC'));
-      }
-    }
-
-    if (orderBy is List) {
-      for (final item in orderBy) {
-        if (item is Map<String, dynamic>) addMap(item);
-      }
-    } else if (orderBy is Map<String, dynamic>) {
-      addMap(orderBy);
-    }
-    return result;
-  }
-
   /// Build a keyset predicate for cursor pagination from the `cursor` value and
   /// the `orderBy` sequence. Inclusive of the cursor row (Prisma pairs this with
   /// `skip: 1` to exclude it). Fields are ordered by `orderBy`; any cursor field
@@ -3553,8 +3616,10 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
   }) {
     // Order the cursor fields by the orderBy sequence; append leftovers asc.
     final ordered = <(String, bool)>[];
-    for (final (field, desc) in _normalizeOrderBy(orderBy)) {
-      if (cursor.containsKey(field)) ordered.add((field, desc));
+    for (final MapEntry(key: field, :value) in _orderByEntries(orderBy)) {
+      if (cursor.containsKey(field)) {
+        ordered.add((field, _entryDirection(value, field) == 'DESC'));
+      }
     }
     for (final field in cursor.keys) {
       if (!ordered.any((o) => o.$1 == field)) ordered.add((field, false));

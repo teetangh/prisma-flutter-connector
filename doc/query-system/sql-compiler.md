@@ -93,6 +93,30 @@ Generated SQL:
 ORDER BY "createdAt" DESC
 ```
 
+A list sorts by its first item first. Its items are maps or generated
+`*OrderByInput` objects:
+
+```dart
+{
+  'orderBy': [
+    {'height': {'sort': 'desc', 'nulls': 'last'}},
+    PlantOrderByInput(id: SortOrder.asc),
+  ],
+}
+```
+
+`nulls` is applied on PostgreSQL and Supabase only; other databases ignore it.
+
+Null and an empty list mean no order. Anything else throws
+`InvalidFieldValueException` before any SQL is sent. So does a field that the
+model does not have on SQLite, which would read the name as text.
+
+### include
+
+An included relation takes `true`, `false`, or a map with `select` and
+`include`. Any other option, such as `where`, `orderBy` or `take`, throws
+`UnsupportedError`, and an unknown relation throws `ArgumentError`.
+
 ### take / skip
 
 Pagination:

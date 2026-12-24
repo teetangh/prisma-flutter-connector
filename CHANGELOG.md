@@ -6,7 +6,8 @@ All notable changes to the Prisma Flutter Connector.
 
 ## [1.0.2] - 2026-12-24
 
-Fixes queries that read, changed or deleted more rows than they were asked to.
+Fixes queries that read, changed or deleted more rows than they were asked to,
+and lists of typed order inputs that were ignored.
 **Upgrade, then regenerate your client**
 (`dart run prisma_flutter_connector:generate ...`, then `build_runner`): the
 most common case, a typed filter whose value is null, is refused only by a
@@ -58,6 +59,28 @@ In every client:
 - **A relation filter nested in itself** (`cuttings` inside `cuttings`)
   compared the inner row with itself instead of with the row one level up, so
   the inner filter matched the wrong rows.
+- **A list of typed order inputs is applied.** It was ignored without an
+  error, so this call returned an arbitrary plant instead of the newest:
+
+  ```dart
+  await prisma.plant.findMany(
+    orderBy: const [
+      PlantOrderByInput(plantedAt: SortOrder.desc),
+      PlantOrderByInput(id: SortOrder.desc),
+    ],
+    take: 1,
+  );
+  ```
+
+  With a `cursor`, the page went in the wrong direction as well. A list now
+  sorts by its first item first, in `findMany`, the projected finders and
+  `groupBy`, and may mix typed inputs with maps.
+- **An `orderBy` that cannot be read is refused** (`InvalidFieldValueException`)
+  instead of being ignored: any value other than a map, a typed order input or
+  a list of these, and a key other than `sort` and `nulls` in the map form of a
+  sort. On SQLite this includes a field that the model does not have, which
+  SQLite reads as text; other databases report it themselves. Null, an empty
+  list and an input with nothing set still mean "no order".
 
 In hand-written queries (`JsonQueryBuilder`) only:
 
@@ -102,7 +125,7 @@ In hand-written queries (`JsonQueryBuilder`) only:
   - a value other than true or false in `isNull`, `isNotNull` or `isEmpty`
     (`InvalidFieldValueException`).
 - **A part of a query that was silently ignored is refused**, because ignoring
-  it widened the query:
+  it widened the query or left data out of the result:
   - a `relationPath` that is not a registered relation
     (`EmptyFilterException`);
   - in a computed field, any filter other than a value, `equals`, `isNull`,
@@ -111,8 +134,13 @@ In hand-written queries (`JsonQueryBuilder`) only:
   - a key other than `value` and `mode` in the map form of `contains`,
     `startsWith` and `endsWith` (`ArgumentError`);
   - a JSON `path` that is not a list (`ArgumentError`);
-  - `where` on an included relation, and `having` on `groupBy`: neither is
-    supported (`UnsupportedError`).
+  - `having` on `groupBy`, which is not supported (`UnsupportedError`);
+  - `where`, `orderBy`, `take`, `skip` or any other option than `select` and
+    `include` on an included relation (`UnsupportedError`). This also applies
+    to the `includeRequired` map of a typed `findMany`;
+  - an included relation that the model does not have, any include when the
+    model is not registered, and an `include`, `select` or `cursor` value of
+    the wrong type (`ArgumentError`).
 
 ### Fixed
 - `JsonFilter` with `stringContains`, `stringStartsWith`, `stringEndsWith` or
@@ -121,14 +149,19 @@ In hand-written queries (`JsonQueryBuilder`) only:
 - `JsonFilter` with `isNull` beside a `path` or another JSON operator threw as
   well. It now tests for SQL NULL: the column is NULL, or it has nothing at
   that path. A stored JSON `null` is a value; it does not match `isNull: true`.
+- `groupBy` with a typed order input, or with an empty `orderBy` list or map,
+  sent invalid SQL.
+- `false` for a relation inside a nested `include` map included it.
 
 ### Added
 - `EmptyFilterException` (a `RequiredFieldException`, code `P2012`) with
   `model` and `field`.
+- `findFirst` and `findFirstOrThrow` accept a list for `orderBy`, like
+  `findMany`. Regenerate to use it.
 
 ### Upgrade notes
 
-**What needs a regenerated client.** Two things do; the rest of this release
+**What needs a regenerated client.** Four things do; the rest of this release
 is in the runtime and works as soon as 1.0.2 is installed.
 
 1. Refusing these at the top level of a typed `where`, because the old
@@ -138,6 +171,12 @@ is in the runtime and works as soon as 1.0.2 is installed.
    - a relation filter without an operator.
 2. `JsonFilter` with `stringContains`, `stringStartsWith`, `stringEndsWith` or
    `arrayContains`.
+3. A list for `orderBy` in `findFirst` and `findFirstOrThrow`. Lists in
+   `findMany`, the projected finders and `groupBy` work without regenerating.
+4. Refusing an `orderBy` in `findMany` and the projected finders that is not a
+   map, a list or the order input of that model, such as `orderBy: 'name'`: the
+   old generated code drops it. An unreadable item inside a list is refused
+   without regenerating.
 
 **What may behave differently in your code.**
 
@@ -150,6 +189,11 @@ is in the runtime and works as soon as 1.0.2 is installed.
   satisfy all of them, in reads as well as writes. A null operator beside one
   that is set is refused, except a null `is` ("no related record") or `isNot`
   ("any related record").
+- Queries that pass a list of typed order inputs now return their rows in that
+  order. With `take`, `skip` or `cursor` they can return other rows than before.
+- In a regenerated client, `orderBy` of `findFirst` and `findFirstOrThrow` has
+  the type `dynamic`, as in `findMany`. Calls need no change; a class that
+  implements or overrides these methods must widen its parameter.
 - Hand-written queries with `{'isNull': false}` or `{'isNotNull': false}` now
   match the opposite rows. Check code that worked around the old result.
 - A hand-written `count` built from the same query as a page of results must
