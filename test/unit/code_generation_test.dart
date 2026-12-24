@@ -11,18 +11,18 @@ import 'package:test/test.dart';
 String _flat(String code) => code.replaceAll(RegExp(r'\s+'), ' ');
 
 void main() {
-  group('Web schema compatibility & atomic delegate codegen', () {
+  group('Composite keys, numeric types & atomic delegate codegen', () {
     test(
         'composite @@id marks both fields isId: true in SchemaRegistry and '
         'generates compound PK lookup in Delegate.update(include: ...)', () {
       const schema = '''
-model OrgInvoiceCounter {
-  organizationId String
-  fiscalYear     String
+model OrchidBatchCounter {
+  greenhouseId String
+  harvestYear     String
   lastNumber     Int    @default(0)
 
-  @@id([organizationId, fiscalYear])
-  @@map("org_invoice_counters")
+  @@id([greenhouseId, harvestYear])
+  @@map("orchid_batch_counters")
 }
 ''';
 
@@ -32,14 +32,14 @@ model OrgInvoiceCounter {
       expect(
         registryCode,
         contains(
-          "name: 'organizationId', columnName: 'organizationId', "
+          "name: 'greenhouseId', columnName: 'greenhouseId', "
           "type: 'String', isId: true",
         ),
       );
       expect(
         registryCode,
         contains(
-          "name: 'fiscalYear', columnName: 'fiscalYear', "
+          "name: 'harvestYear', columnName: 'harvestYear', "
           "type: 'String', isId: true",
         ),
       );
@@ -51,16 +51,16 @@ model OrgInvoiceCounter {
       expect(
         delegateCode,
         contains(
-          'OrgInvoiceCounterOrganizationIdFiscalYearCompoundUnique(',
+          'OrchidBatchCounterGreenhouseIdHarvestYearCompoundUnique(',
         ),
       );
       expect(
         delegateCode,
-        contains("organizationId: updatedRow['organizationId'] as String"),
+        contains("greenhouseId: updatedRow['greenhouseId'] as String"),
       );
       expect(
         delegateCode,
-        contains("fiscalYear: updatedRow['fiscalYear'] as String"),
+        contains("harvestYear: updatedRow['harvestYear'] as String"),
       );
     });
 
@@ -68,16 +68,16 @@ model OrgInvoiceCounter {
         'WhereUniqueInput maps Prisma Int to Dart int? and single-field '
         '@@unique([field]) is included on WhereUniqueInput', () {
       const schema = '''
-model PlatformInvoiceCounter {
+model NurseryBatchCounter {
   id         Int @id @default(1)
   lastNumber Int @default(0)
 }
 
-model SsoProvider {
+model SeedSupplier {
   id         String @id @default(cuid())
-  providerId String
+  supplierId String
 
-  @@unique([providerId])
+  @@unique([supplierId])
 }
 ''';
 
@@ -88,19 +88,19 @@ model SsoProvider {
       expect(counterCode, contains('int? id'));
       expect(counterCode, isNot(contains('Int? id')));
 
-      final ssoCode = _flat(modelGen.generateModel(parsed.models[1]));
-      expect(ssoCode, contains('String? providerId'));
+      final supplierCode = _flat(modelGen.generateModel(parsed.models[1]));
+      expect(supplierCode, contains('String? supplierId'));
     });
 
     test(
         'OrderByInput includes BigInt and Decimal fields, Decimal fromJson '
         'handles num and String, and Json maps to dynamic', () {
       const schema = '''
-model Payment {
+model Harvest {
   id                     String   @id @default(cuid())
-  amountPaise            BigInt
-  exchangeRateAtCheckout Decimal?
-  requiredRate           Decimal
+  weightGrams            BigInt
+  humidityAtHarvest Decimal?
+  requiredHumidity           Decimal
   payload                Json
   metadata               Json?
 }
@@ -112,18 +112,18 @@ model Payment {
       );
 
       // OrderByInput includes BigInt and Decimal fields
-      expect(code, contains('SortOrder? amountPaise'));
-      expect(code, contains('SortOrder? exchangeRateAtCheckout'));
-      expect(code, contains('SortOrder? requiredRate'));
+      expect(code, contains('SortOrder? weightGrams'));
+      expect(code, contains('SortOrder? humidityAtHarvest'));
+      expect(code, contains('SortOrder? requiredHumidity'));
       expect(
         code,
-        contains("if (amountPaise != null) 'amountPaise': amountPaise!.name"),
+        contains("if (weightGrams != null) 'weightGrams': weightGrams!.name"),
       );
       expect(
         code,
         contains(
-          "if (exchangeRateAtCheckout != null) "
-          "'exchangeRateAtCheckout': exchangeRateAtCheckout!.name",
+          "if (humidityAtHarvest != null) "
+          "'humidityAtHarvest': humidityAtHarvest!.name",
         ),
       );
 
@@ -131,18 +131,18 @@ model Payment {
       expect(
         code,
         contains(
-          "requiredRate: (json['requiredRate'] is num "
-          "? (json['requiredRate'] as num).toDouble() "
-          ": double.parse(json['requiredRate'].toString()))",
+          "requiredHumidity: (json['requiredHumidity'] is num "
+          "? (json['requiredHumidity'] as num).toDouble() "
+          ": double.parse(json['requiredHumidity'].toString()))",
         ),
       );
       expect(
         code,
         contains(
-          "exchangeRateAtCheckout: json['exchangeRateAtCheckout'] != null "
-          "? (json['exchangeRateAtCheckout'] is num "
-          "? (json['exchangeRateAtCheckout'] as num).toDouble() "
-          ": double.parse(json['exchangeRateAtCheckout'].toString())) "
+          "humidityAtHarvest: json['humidityAtHarvest'] != null "
+          "? (json['humidityAtHarvest'] is num "
+          "? (json['humidityAtHarvest'] as num).toDouble() "
+          ": double.parse(json['humidityAtHarvest'].toString())) "
           ": null",
         ),
       );
@@ -251,13 +251,19 @@ model User {
     final integrationSchemaPath =
         Platform.environment['PRISMA_INTEGRATION_SCHEMA'];
     test(
-      'parses and generates full familiarise_web schema if available',
+      'generates a client for every model of an external schema '
+      '(set PRISMA_INTEGRATION_SCHEMA to its path)',
       () {
-        final schemaFile = File(integrationSchemaPath!);
+        final source = File(integrationSchemaPath!).readAsStringSync();
+        int blocks(String keyword) =>
+            RegExp('^\\s*$keyword\\s+\\w+\\s*\\{', multiLine: true)
+                .allMatches(source)
+                .length;
 
-        final parsed = PrismaParser().parse(schemaFile.readAsStringSync());
-        expect(parsed.models.length, greaterThanOrEqualTo(135));
-        expect(parsed.enums.length, greaterThanOrEqualTo(100));
+        final parsed = PrismaParser().parse(source);
+        expect(parsed.models, isNotEmpty);
+        expect(parsed.models.length, equals(blocks('model')));
+        expect(parsed.enums.length, equals(blocks('enum')));
 
         final models = CbModelGenerator(parsed).generateAll();
         final delegates =

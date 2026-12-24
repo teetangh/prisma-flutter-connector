@@ -24,14 +24,14 @@ void main() {
     test('compiler emits IS NULL / IS NOT NULL', () {
       final c = SqlCompiler(provider: 'postgresql');
       final qNull = JsonQueryBuilder()
-          .model('Session')
+          .model('Watering')
           .action(QueryAction.findMany)
           .where({
         'endedAt': {'isNull': true}
       }).build();
       expect(c.compile(qNull).sql, contains('"endedAt" IS NULL'));
       final qNotNull = JsonQueryBuilder()
-          .model('Session')
+          .model('Watering')
           .action(QueryAction.findMany)
           .where({
         'startedAt': {'isNotNull': true}
@@ -71,19 +71,19 @@ model User {
   group('m2m nested set (#0.9.0)', () {
     test('write input for m2m relation carries set', () {
       const schema = '''
-model Profile {
+model Grower {
   id         String      @id
-  subDomains SubDomain[]
+  subFamilies SubFamily[]
 }
-model SubDomain {
+model SubFamily {
   id       String    @id
-  profiles Profile[]
+  growers Grower[]
 }
 ''';
       final parsed = PrismaParser().parse(schema);
       final flat = _flat(CbModelGenerator(parsed)
-          .generateModel(parsed.models.firstWhere((m) => m.name == 'Profile')));
-      expect(flat, contains('List<SubDomainWhereUniqueInput>? set'));
+          .generateModel(parsed.models.firstWhere((m) => m.name == 'Grower')));
+      expect(flat, contains('List<SubFamilyWhereUniqueInput>? set'));
       expect(
           flat,
           contains(
@@ -92,30 +92,29 @@ model SubDomain {
 
     test('engine compiles set as junction clear + connects', () {
       final s = SchemaRegistry();
-      s.registerModel(
-          ModelSchema(name: 'Profile', tableName: 'Profile', fields: {
+      s.registerModel(ModelSchema(name: 'Grower', tableName: 'Grower', fields: {
         'id': const FieldInfo(
             name: 'id', columnName: 'id', type: 'String', isId: true),
       }, relations: {
-        'subDomains': RelationInfo.manyToMany(
-          name: 'subDomains',
-          targetModel: 'SubDomain',
-          joinTable: '_ProfileToSubDomain',
+        'subFamilies': RelationInfo.manyToMany(
+          name: 'subFamilies',
+          targetModel: 'SubFamily',
+          joinTable: '_GrowerToSubFamily',
           joinColumn: 'A',
           inverseJoinColumn: 'B',
         ),
       }));
       s.registerModel(
-          const ModelSchema(name: 'SubDomain', tableName: 'SubDomain', fields: {
+          const ModelSchema(name: 'SubFamily', tableName: 'SubFamily', fields: {
         'id':
             FieldInfo(name: 'id', columnName: 'id', type: 'String', isId: true),
       }));
       final c = SqlCompiler(provider: 'postgresql', schema: s);
       final compiled = c.compileWithRelations(JsonQueryBuilder()
-          .model('Profile')
+          .model('Grower')
           .action(QueryAction.update)
           .where({'id': 'p1'}).data({
-        'subDomains': {
+        'subFamilies': {
           'set': [
             {'id': 's1'},
             {'id': 's2'}
@@ -125,8 +124,8 @@ model SubDomain {
       final muts = compiled.relationMutations;
       expect(muts.length, 3); // 1 clear + 2 connects
       expect(muts.first.sql,
-          contains('DELETE FROM "_ProfileToSubDomain" WHERE "A" = \$1'));
-      expect(muts[1].sql, contains('INSERT INTO "_ProfileToSubDomain"'));
+          contains('DELETE FROM "_GrowerToSubFamily" WHERE "A" = \$1'));
+      expect(muts[1].sql, contains('INSERT INTO "_GrowerToSubFamily"'));
       expect(muts[1].args, equals(['p1', 's1']));
       expect(muts[2].args, equals(['p1', 's2']));
     });

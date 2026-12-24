@@ -13,7 +13,7 @@ void main() {
     const schema = '''
 model User {
   id     String @id
-  status String @map("requestStatus")
+  status String @map("inspectionStatus")
 
   @@map("users")
 }
@@ -31,8 +31,10 @@ model User {
     test('mapped field carries @JsonKey(name: ...) on the model param', () {
       final flat = flatten(generateUser());
 
-      expect(flat,
-          contains("@JsonKey(name: 'requestStatus') required String status"));
+      expect(
+          flat,
+          contains(
+              "@JsonKey(name: 'inspectionStatus') required String status"));
       // Unmapped field gets no JsonKey
       expect(flat, isNot(contains("@JsonKey(name: 'id')")));
     });
@@ -40,14 +42,14 @@ model User {
     test('fromJson reads from the mapped key', () {
       final flat = flatten(generateUser());
 
-      expect(flat, contains("status: json['requestStatus'] as String"));
+      expect(flat, contains("status: json['inspectionStatus'] as String"));
       expect(flat, isNot(contains("json['status']")));
     });
 
     test('toJson writes to the mapped key', () {
       final flat = flatten(generateUser());
 
-      expect(flat, contains("'requestStatus': status"));
+      expect(flat, contains("'inspectionStatus': status"));
       // The Dart field name is never used as a JSON key in the model class
       final mainClass = flat.substring(
           flat.indexOf('class User'), flat.indexOf('class CreateUserInput'));

@@ -1545,23 +1545,23 @@ void main() {
 
       test('generates basic aggregate without FILTER', () {
         final query = JsonQueryBuilder()
-            .model('ConsultantReview')
+            .model('GrowerReview')
             .action(QueryAction.aggregate)
             .aggregation({
           '_count': true,
           '_avg': {'rating': true},
-        }).where({'consultantProfileId': 'consultant-123'}).build();
+        }).where({'masterGrowerId': 'grower-123'}).build();
 
         final result = compiler.compile(query);
 
         expect(result.sql, contains('COUNT(*) AS "_count"'));
         expect(result.sql, contains('AVG("rating") AS "_avg_rating"'));
-        expect(result.sql, contains('WHERE "consultantProfileId" = \$1'));
+        expect(result.sql, contains('WHERE "masterGrowerId" = \$1'));
       });
 
       test('generates COUNT with FILTER clause', () {
         final query = JsonQueryBuilder()
-            .model('ConsultantReview')
+            .model('GrowerReview')
             .action(QueryAction.aggregate)
             .aggregation({
           '_count': true,
@@ -1575,24 +1575,24 @@ void main() {
               'filter': {'rating': 4}
             },
           ],
-        }).where({'consultantProfileId': 'consultant-123'}).build();
+        }).where({'masterGrowerId': 'grower-123'}).build();
 
         final result = compiler.compile(query);
 
         expect(result.sql, contains('COUNT(*) AS "_count"'));
-        // FILTER params continue after WHERE params ($1 = consultantProfileId)
+        // FILTER params continue after WHERE params ($1 = masterGrowerId)
         expect(result.sql,
             contains('COUNT(*) FILTER (WHERE "rating" = \$2) AS "fiveStar"'));
         expect(result.sql,
             contains('COUNT(*) FILTER (WHERE "rating" = \$3) AS "fourStar"'));
         // Values should be present in correct order: WHERE args first, then FILTER args
-        expect(result.args, equals(['consultant-123', 5, 4]));
+        expect(result.args, equals(['grower-123', 5, 4]));
         expect(result.argTypes.length, equals(3));
       });
 
       test('generates all rating distribution with FILTER clause', () {
         final query = JsonQueryBuilder()
-            .model('ConsultantReview')
+            .model('GrowerReview')
             .action(QueryAction.aggregate)
             .aggregation({
           '_count': true,
@@ -1619,7 +1619,7 @@ void main() {
               'filter': {'rating': 1}
             },
           ],
-        }).where({'consultantProfileId': 'consultant-123'}).build();
+        }).where({'masterGrowerId': 'grower-123'}).build();
 
         final result = compiler.compile(query);
 
@@ -1686,10 +1686,10 @@ void main() {
       setUp(() {
         schema = SchemaRegistry();
 
-        // Register ConsultantProfile model
+        // Register MasterGrower model
         schema.registerModel(ModelSchema(
-          name: 'ConsultantProfile',
-          tableName: 'ConsultantProfile',
+          name: 'MasterGrower',
+          tableName: 'MasterGrower',
           fields: {
             'id': const FieldInfo(
               name: 'id',
@@ -1697,9 +1697,9 @@ void main() {
               type: 'String',
               isId: true,
             ),
-            'headline': const FieldInfo(
-              name: 'headline',
-              columnName: 'headline',
+            'specialty': const FieldInfo(
+              name: 'specialty',
+              columnName: 'specialty',
               type: 'String',
             ),
             'rating': const FieldInfo(
@@ -1712,9 +1712,9 @@ void main() {
               columnName: 'userId',
               type: 'String',
             ),
-            'domainId': const FieldInfo(
-              name: 'domainId',
-              columnName: 'domainId',
+            'plantFamilyId': const FieldInfo(
+              name: 'plantFamilyId',
+              columnName: 'plantFamilyId',
               type: 'String',
             ),
           },
@@ -1724,10 +1724,10 @@ void main() {
               targetModel: 'User',
               foreignKey: 'userId',
             ),
-            'domain': RelationInfo.manyToOne(
-              name: 'domain',
-              targetModel: 'Domain',
-              foreignKey: 'domainId',
+            'plantFamily': RelationInfo.manyToOne(
+              name: 'plantFamily',
+              targetModel: 'PlantFamily',
+              foreignKey: 'plantFamilyId',
             ),
           },
         ));
@@ -1761,10 +1761,10 @@ void main() {
           },
         ));
 
-        // Register Domain model
+        // Register PlantFamily model
         schema.registerModel(const ModelSchema(
-          name: 'Domain',
-          tableName: 'Domain',
+          name: 'PlantFamily',
+          tableName: 'PlantFamily',
           fields: {
             'id': FieldInfo(
               name: 'id',
@@ -1788,31 +1788,31 @@ void main() {
 
       test('include with true includes all fields', () {
         final query = JsonQueryBuilder()
-            .model('ConsultantProfile')
+            .model('MasterGrower')
             .action(QueryAction.findMany)
             .include({
           'user': true,
-          'domain': true,
+          'plantFamily': true,
         }).build();
 
         final result = compilerWithSchema.compile(query);
 
         // Should include LEFT JOINs
         expect(result.sql, contains('LEFT JOIN "users"'));
-        expect(result.sql, contains('LEFT JOIN "Domain"'));
+        expect(result.sql, contains('LEFT JOIN "PlantFamily"'));
         // Should have aliased columns
         expect(result.sql, contains('AS'));
       });
 
       test('include with select restricts fields', () {
         final query = JsonQueryBuilder()
-            .model('ConsultantProfile')
+            .model('MasterGrower')
             .action(QueryAction.findMany)
             .include({
           'user': {
             'select': {'name': true, 'image': true}
           },
-          'domain': {
+          'plantFamily': {
             'select': {'id': true, 'name': true}
           },
         }).build();
@@ -1821,7 +1821,7 @@ void main() {
 
         // Should include LEFT JOINs
         expect(result.sql, contains('LEFT JOIN "users"'));
-        expect(result.sql, contains('LEFT JOIN "Domain"'));
+        expect(result.sql, contains('LEFT JOIN "PlantFamily"'));
         // Should select specific columns from relations
         // The relation compiler will generate aliases like user__name, user__image
         expect(result.sql, contains('"t0"')); // Base table alias
@@ -1829,13 +1829,13 @@ void main() {
       });
 
       test('nested include generates JOINs for all levels (v0.3.2 fix)', () {
-        // Set up a schema with three levels: ConsultationPlan -> ConsultantProfile -> User
+        // Set up a schema with three levels: SeedPacket -> MasterGrower -> User
         final nestedSchema = SchemaRegistry();
 
-        // ConsultationPlan (base)
+        // SeedPacket (base)
         nestedSchema.registerModel(ModelSchema(
-          name: 'ConsultationPlan',
-          tableName: 'ConsultationPlan',
+          name: 'SeedPacket',
+          tableName: 'SeedPacket',
           fields: {
             'id': const FieldInfo(
               name: 'id',
@@ -1848,25 +1848,25 @@ void main() {
               columnName: 'price',
               type: 'double',
             ),
-            'consultantProfileId': const FieldInfo(
-              name: 'consultantProfileId',
-              columnName: 'consultantProfileId',
+            'masterGrowerId': const FieldInfo(
+              name: 'masterGrowerId',
+              columnName: 'masterGrowerId',
               type: 'String',
             ),
           },
           relations: {
-            'consultantProfile': RelationInfo.manyToOne(
-              name: 'consultantProfile',
-              targetModel: 'ConsultantProfile',
-              foreignKey: 'consultantProfileId',
+            'masterGrower': RelationInfo.manyToOne(
+              name: 'masterGrower',
+              targetModel: 'MasterGrower',
+              foreignKey: 'masterGrowerId',
             ),
           },
         ));
 
-        // ConsultantProfile (middle)
+        // MasterGrower (middle)
         nestedSchema.registerModel(ModelSchema(
-          name: 'ConsultantProfile',
-          tableName: 'ConsultantProfile',
+          name: 'MasterGrower',
+          tableName: 'MasterGrower',
           fields: {
             'id': const FieldInfo(
               name: 'id',
@@ -1874,9 +1874,9 @@ void main() {
               type: 'String',
               isId: true,
             ),
-            'headline': const FieldInfo(
-              name: 'headline',
-              columnName: 'headline',
+            'specialty': const FieldInfo(
+              name: 'specialty',
+              columnName: 'specialty',
               type: 'String',
             ),
             'userId': const FieldInfo(
@@ -1923,20 +1923,20 @@ void main() {
           schema: nestedSchema,
         );
 
-        // Test nested include: ConsultationPlan -> ConsultantProfile -> User
+        // Test nested include: SeedPacket -> MasterGrower -> User
         final query = JsonQueryBuilder()
-            .model('ConsultationPlan')
+            .model('SeedPacket')
             .action(QueryAction.findUnique)
-            .where({'id': 'plan-123'}).include({
-          'consultantProfile': {
+            .where({'id': 'packet-123'}).include({
+          'masterGrower': {
             'include': {'user': true}
           }
         }).build();
 
         final result = nestedCompiler.compile(query);
 
-        // Should have JOIN for consultantProfile (t1)
-        expect(result.sql, contains('LEFT JOIN "ConsultantProfile"'));
+        // Should have JOIN for masterGrower (t1)
+        expect(result.sql, contains('LEFT JOIN "MasterGrower"'));
         expect(result.sql, contains('"t1"'));
 
         // Should have JOIN for nested user (t2)
@@ -1945,7 +1945,7 @@ void main() {
         expect(result.sql, contains('"t2"'));
 
         // The SQL should select from all three tables
-        expect(result.sql, contains('FROM "ConsultationPlan" "t0"'));
+        expect(result.sql, contains('FROM "SeedPacket" "t0"'));
 
         // Should not throw "missing FROM-clause entry for table t2"
         // by having columns from t2 without the JOIN
@@ -1954,13 +1954,13 @@ void main() {
       test(
           'nested include deserializes to correct nested structure (v0.3.8 fix)',
           () {
-        // Set up a schema with three levels: ConsultationPlan -> ConsultantProfile -> User
+        // Set up a schema with three levels: SeedPacket -> MasterGrower -> User
         final nestedSchema = SchemaRegistry();
 
-        // ConsultationPlan (base)
+        // SeedPacket (base)
         nestedSchema.registerModel(ModelSchema(
-          name: 'ConsultationPlan',
-          tableName: 'ConsultationPlan',
+          name: 'SeedPacket',
+          tableName: 'SeedPacket',
           fields: {
             'id': const FieldInfo(
               name: 'id',
@@ -1973,25 +1973,25 @@ void main() {
               columnName: 'price',
               type: 'double',
             ),
-            'consultantProfileId': const FieldInfo(
-              name: 'consultantProfileId',
-              columnName: 'consultantProfileId',
+            'masterGrowerId': const FieldInfo(
+              name: 'masterGrowerId',
+              columnName: 'masterGrowerId',
               type: 'String',
             ),
           },
           relations: {
-            'consultantProfile': RelationInfo.manyToOne(
-              name: 'consultantProfile',
-              targetModel: 'ConsultantProfile',
-              foreignKey: 'consultantProfileId',
+            'masterGrower': RelationInfo.manyToOne(
+              name: 'masterGrower',
+              targetModel: 'MasterGrower',
+              foreignKey: 'masterGrowerId',
             ),
           },
         ));
 
-        // ConsultantProfile (middle)
+        // MasterGrower (middle)
         nestedSchema.registerModel(ModelSchema(
-          name: 'ConsultantProfile',
-          tableName: 'ConsultantProfile',
+          name: 'MasterGrower',
+          tableName: 'MasterGrower',
           fields: {
             'id': const FieldInfo(
               name: 'id',
@@ -1999,9 +1999,9 @@ void main() {
               type: 'String',
               isId: true,
             ),
-            'headline': const FieldInfo(
-              name: 'headline',
-              columnName: 'headline',
+            'specialty': const FieldInfo(
+              name: 'specialty',
+              columnName: 'specialty',
               type: 'String',
             ),
             'userId': const FieldInfo(
@@ -2051,10 +2051,10 @@ void main() {
 
         // Compile the nested include
         final compiled = relationCompiler.compile(
-          baseModel: 'ConsultationPlan',
+          baseModel: 'SeedPacket',
           baseAlias: 't0',
           include: {
-            'consultantProfile': {
+            'masterGrower': {
               'include': {'user': true}
             }
           },
@@ -2063,15 +2063,15 @@ void main() {
         // Create mock flat rows (as they would come from JOIN query)
         final flatRows = [
           {
-            'id': 'plan-123',
+            'id': 'packet-123',
             'price': 5000.0,
-            'consultantProfileId': 'cp-1',
-            'consultantProfile__id': 'cp-1',
-            'consultantProfile__headline': 'Senior Developer',
-            'consultantProfile__userId': 'u-1',
-            'consultantProfile.user__id': 'u-1',
-            'consultantProfile.user__name': 'John Doe',
-            'consultantProfile.user__email': 'john@example.com',
+            'masterGrowerId': 'mg-1',
+            'masterGrower__id': 'mg-1',
+            'masterGrower__specialty': 'Orchid breeding',
+            'masterGrower__userId': 'u-1',
+            'masterGrower.user__id': 'u-1',
+            'masterGrower.user__name': 'John Doe',
+            'masterGrower.user__email': 'john@example.com',
           },
         ];
 
@@ -2079,7 +2079,7 @@ void main() {
         final deserializer = RelationDeserializer(schema: nestedSchema);
         final results = deserializer.deserialize(
           rows: flatRows,
-          baseModel: 'ConsultationPlan',
+          baseModel: 'SeedPacket',
           columnAliases: compiled.columnAliases,
           includedRelations: compiled.includedRelations,
         );
@@ -2088,22 +2088,22 @@ void main() {
         final result = results.first;
 
         // Check base fields
-        expect(result['id'], equals('plan-123'));
+        expect(result['id'], equals('packet-123'));
         expect(result['price'], equals(5000.0));
 
-        // Check first-level relation: should be 'consultantProfile', not path-like key
-        expect(result.containsKey('consultantProfile'), isTrue,
+        // Check first-level relation: should be 'masterGrower', not path-like key
+        expect(result.containsKey('masterGrower'), isTrue,
             reason: 'First-level relation should use field name as key');
-        final profile = result['consultantProfile'] as Map<String, dynamic>?;
+        final profile = result['masterGrower'] as Map<String, dynamic>?;
         expect(profile, isNotNull);
-        expect(profile!['id'], equals('cp-1'));
-        expect(profile['headline'], equals('Senior Developer'));
+        expect(profile!['id'], equals('mg-1'));
+        expect(profile['specialty'], equals('Orchid breeding'));
 
-        // Check nested relation: should be 'user', not 'consultantProfile.user'
+        // Check nested relation: should be 'user', not 'masterGrower.user'
         expect(profile.containsKey('user'), isTrue,
             reason:
-                'Nested relation should use field name (user), not full path (consultantProfile.user)');
-        expect(profile.containsKey('consultantProfile.user'), isFalse,
+                'Nested relation should use field name (user), not full path (masterGrower.user)');
+        expect(profile.containsKey('masterGrower.user'), isFalse,
             reason: 'Should NOT use dot-separated path as key');
 
         final user = profile['user'] as Map<String, dynamic>?;
@@ -2123,24 +2123,23 @@ void main() {
 
       test('generates MIN subquery for computed field', () {
         final query = JsonQueryBuilder()
-            .model('ConsultantProfile')
+            .model('MasterGrower')
             .action(QueryAction.findMany)
             .computed({
           'minPrice': ComputedField.min('price',
-              from: 'ConsultationPlan',
-              where: {'consultantProfileId': const FieldRef('id')}),
+              from: 'SeedPacket',
+              where: {'masterGrowerId': const FieldRef('id')}),
         }).build();
 
         final result = compiler.compile(query);
 
         // Should have table alias
         expect(result.sql, contains('"t0".*'));
-        expect(result.sql, contains('FROM "ConsultantProfile" "t0"'));
+        expect(result.sql, contains('FROM "MasterGrower" "t0"'));
 
         // Should have correlated subquery
-        expect(result.sql,
-            contains('(SELECT MIN("price") FROM "ConsultationPlan"'));
-        expect(result.sql, contains('WHERE "consultantProfileId" = "t0"."id"'));
+        expect(result.sql, contains('(SELECT MIN("price") FROM "SeedPacket"'));
+        expect(result.sql, contains('WHERE "masterGrowerId" = "t0"."id"'));
         expect(result.sql, contains('AS "minPrice"'));
       });
 
@@ -2208,35 +2207,35 @@ void main() {
 
       test('generates FIRST subquery with ORDER BY and LIMIT', () {
         final query = JsonQueryBuilder()
-            .model('ConsultantProfile')
+            .model('MasterGrower')
             .action(QueryAction.findMany)
             .computed({
           'priceCurrency': ComputedField.first('priceCurrency',
-              from: 'ConsultationPlan',
-              where: {'consultantProfileId': const FieldRef('id')},
+              from: 'SeedPacket',
+              where: {'masterGrowerId': const FieldRef('id')},
               orderBy: {'price': 'asc'}),
         }).build();
 
         final result = compiler.compile(query);
 
-        expect(result.sql,
-            contains('(SELECT "priceCurrency" FROM "ConsultationPlan"'));
-        expect(result.sql, contains('WHERE "consultantProfileId" = "t0"."id"'));
+        expect(
+            result.sql, contains('(SELECT "priceCurrency" FROM "SeedPacket"'));
+        expect(result.sql, contains('WHERE "masterGrowerId" = "t0"."id"'));
         expect(result.sql, contains('ORDER BY "price" ASC LIMIT 1'));
         expect(result.sql, contains('AS "priceCurrency"'));
       });
 
       test('supports multiple computed fields', () {
         final query = JsonQueryBuilder()
-            .model('ConsultantProfile')
+            .model('MasterGrower')
             .action(QueryAction.findMany)
             .computed({
           'minPrice': ComputedField.min('price',
-              from: 'ConsultationPlan',
-              where: {'consultantProfileId': const FieldRef('id')}),
+              from: 'SeedPacket',
+              where: {'masterGrowerId': const FieldRef('id')}),
           'maxPrice': ComputedField.max('price',
-              from: 'ConsultationPlan',
-              where: {'consultantProfileId': const FieldRef('id')}),
+              from: 'SeedPacket',
+              where: {'masterGrowerId': const FieldRef('id')}),
         }).build();
 
         final result = compiler.compile(query);
@@ -2249,12 +2248,12 @@ void main() {
 
       test('computed fields work with WHERE clause', () {
         final query = JsonQueryBuilder()
-            .model('ConsultantProfile')
+            .model('MasterGrower')
             .action(QueryAction.findMany)
             .where({'isVerified': true}).computed({
           'minPrice': ComputedField.min('price',
-              from: 'ConsultationPlan',
-              where: {'consultantProfileId': const FieldRef('id')}),
+              from: 'SeedPacket',
+              where: {'masterGrowerId': const FieldRef('id')}),
         }).build();
 
         final result = compiler.compile(query);
@@ -2267,12 +2266,12 @@ void main() {
 
       test('computed fields work with ORDER BY and LIMIT', () {
         final query = JsonQueryBuilder()
-            .model('ConsultantProfile')
+            .model('MasterGrower')
             .action(QueryAction.findMany)
             .computed({
               'minPrice': ComputedField.min('price',
-                  from: 'ConsultationPlan',
-                  where: {'consultantProfileId': const FieldRef('id')}),
+                  from: 'SeedPacket',
+                  where: {'masterGrowerId': const FieldRef('id')}),
             })
             .orderBy({'rating': 'desc'})
             .take(10)
@@ -2288,19 +2287,19 @@ void main() {
 
       test('computed fields work with selectFields', () {
         final query = JsonQueryBuilder()
-            .model('ConsultantProfile')
+            .model('MasterGrower')
             .action(QueryAction.findMany)
-            .selectFields(['id', 'headline', 'rating']).computed({
+            .selectFields(['id', 'specialty', 'rating']).computed({
           'minPrice': ComputedField.min('price',
-              from: 'ConsultationPlan',
-              where: {'consultantProfileId': const FieldRef('id')}),
+              from: 'SeedPacket',
+              where: {'masterGrowerId': const FieldRef('id')}),
         }).build();
 
         final result = compiler.compile(query);
 
         // selectFields with computed should use alias prefix
         expect(result.sql, contains('"t0"."id"'));
-        expect(result.sql, contains('"t0"."headline"'));
+        expect(result.sql, contains('"t0"."specialty"'));
         expect(result.sql, contains('"t0"."rating"'));
         expect(result.sql, contains('AS "minPrice"'));
       });
@@ -2326,19 +2325,19 @@ void main() {
 
       test('first operation with descending order', () {
         final query = JsonQueryBuilder()
-            .model('Consultant')
+            .model('Grower')
             .action(QueryAction.findMany)
             .computed({
-          'latestPlanPrice': ComputedField.first('price',
-              from: 'Plan',
-              where: {'consultantId': const FieldRef('id')},
+          'latestPacketPrice': ComputedField.first('price',
+              from: 'Packet',
+              where: {'growerId': const FieldRef('id')},
               orderBy: {'createdAt': 'desc'}),
         }).build();
 
         final result = compiler.compile(query);
 
         expect(result.sql, contains('ORDER BY "createdAt" DESC LIMIT 1'));
-        expect(result.sql, contains('AS "latestPlanPrice"'));
+        expect(result.sql, contains('AS "latestPacketPrice"'));
       });
 
       test('include() and computed() work together without alias conflict', () {
@@ -2347,10 +2346,10 @@ void main() {
         // must start at t1 since t0 is reserved for the base table.
         final schema = SchemaRegistry();
 
-        // Register ConsultantProfile with relations
+        // Register MasterGrower with relations
         schema.registerModel(ModelSchema(
-          name: 'ConsultantProfile',
-          tableName: 'ConsultantProfile',
+          name: 'MasterGrower',
+          tableName: 'MasterGrower',
           fields: {
             'id': const FieldInfo(
               name: 'id',
@@ -2392,10 +2391,10 @@ void main() {
           },
         ));
 
-        // Register ConsultationPlan for computed field
+        // Register SeedPacket for computed field
         schema.registerModel(const ModelSchema(
-          name: 'ConsultationPlan',
-          tableName: 'ConsultationPlan',
+          name: 'SeedPacket',
+          tableName: 'SeedPacket',
           fields: {
             'id': FieldInfo(
               name: 'id',
@@ -2408,9 +2407,9 @@ void main() {
               columnName: 'price',
               type: 'double',
             ),
-            'consultantProfileId': FieldInfo(
-              name: 'consultantProfileId',
-              columnName: 'consultantProfileId',
+            'masterGrowerId': FieldInfo(
+              name: 'masterGrowerId',
+              columnName: 'masterGrowerId',
               type: 'String',
             ),
           },
@@ -2422,26 +2421,26 @@ void main() {
         );
 
         final query = JsonQueryBuilder()
-            .model('ConsultantProfile')
+            .model('MasterGrower')
             .action(QueryAction.findMany)
             .include({'user': true}).computed({
           'minPrice': ComputedField.min(
             'price',
-            from: 'ConsultationPlan',
-            where: {'consultantProfileId': const FieldRef('id')},
+            from: 'SeedPacket',
+            where: {'masterGrowerId': const FieldRef('id')},
           ),
         }).build();
 
         final result = compilerWithSchema.compile(query);
 
         // Base table should be t0
-        expect(result.sql, contains('FROM "ConsultantProfile" "t0"'));
+        expect(result.sql, contains('FROM "MasterGrower" "t0"'));
 
         // Relation should use t1 (not t0!)
         expect(result.sql, contains('LEFT JOIN "users" "t1"'));
 
         // Computed field should reference t0
-        expect(result.sql, contains('WHERE "consultantProfileId" = "t0"."id"'));
+        expect(result.sql, contains('WHERE "masterGrowerId" = "t0"."id"'));
 
         // Should NOT have duplicate t0
         final t0Count = 't0'.allMatches(result.sql).length;
@@ -2450,7 +2449,7 @@ void main() {
 
         // Verify no SQL syntax error would occur (t0 only defined once in FROM)
         final fromClause =
-            RegExp(r'FROM\s+"ConsultantProfile"\s+"t0"').hasMatch(result.sql);
+            RegExp(r'FROM\s+"MasterGrower"\s+"t0"').hasMatch(result.sql);
         expect(fromClause, isTrue);
       });
 
@@ -2462,8 +2461,8 @@ void main() {
         final schema = SchemaRegistry();
 
         schema.registerModel(const ModelSchema(
-          name: 'Consultant',
-          tableName: 'Consultant',
+          name: 'Grower',
+          tableName: 'Grower',
           fields: {
             'id': FieldInfo(
               name: 'id',
@@ -2481,23 +2480,23 @@ void main() {
 
         // Query with multiple computed fields
         final query = JsonQueryBuilder()
-            .model('Consultant')
+            .model('Grower')
             .action(QueryAction.findMany)
             .computed({
           'minPrice': ComputedField.min(
             'price',
-            from: 'ConsultationPlan',
-            where: {'consultantProfileId': const FieldRef('id')},
+            from: 'SeedPacket',
+            where: {'masterGrowerId': const FieldRef('id')},
           ),
           'maxPrice': ComputedField.max(
             'price',
-            from: 'ConsultationPlan',
-            where: {'consultantProfileId': const FieldRef('id')},
+            from: 'SeedPacket',
+            where: {'masterGrowerId': const FieldRef('id')},
           ),
           'avgRating': ComputedField.avg(
             'rating',
             from: 'Reviews',
-            where: {'consultantId': const FieldRef('id')},
+            where: {'growerId': const FieldRef('id')},
           ),
         }).build();
 
@@ -2700,8 +2699,8 @@ void main() {
         // Set up schema with M2M relation
         schemaRegistry.clear();
         schemaRegistry.registerModel(ModelSchema(
-          name: 'SlotOfAppointment',
-          tableName: 'slot_of_appointments',
+          name: 'GreenhouseShift',
+          tableName: 'greenhouse_shifts',
           fields: {
             'id': FieldInfo.id(name: 'id', type: 'String'),
             'startsAt': const FieldInfo(
@@ -2713,7 +2712,7 @@ void main() {
             'users': RelationInfo.manyToMany(
               name: 'users',
               targetModel: 'User',
-              joinTable: '_SlotOfAppointmentToUser',
+              joinTable: '_GreenhouseShiftToUser',
               joinColumn: 'A',
               inverseJoinColumn: 'B',
             ),
@@ -2738,10 +2737,10 @@ void main() {
 
       test('compileWithRelations extracts connect operations for M2M', () {
         final query = JsonQueryBuilder()
-            .model('SlotOfAppointment')
+            .model('GreenhouseShift')
             .action(QueryAction.create)
             .data({
-          'id': 'slot-123',
+          'id': 'shift-123',
           'startsAt': '2024-01-01T10:00:00Z',
           'users': {
             'connect': [
@@ -2755,7 +2754,7 @@ void main() {
 
         // Main query should be INSERT without the users field
         expect(result.mainQuery.sql, contains('INSERT INTO'));
-        expect(result.mainQuery.sql, contains('"slot_of_appointments"'));
+        expect(result.mainQuery.sql, contains('"greenhouse_shifts"'));
         expect(result.mainQuery.sql, isNot(contains('users')));
 
         // Should have 2 relation mutations (one for each user)
@@ -2763,20 +2762,20 @@ void main() {
 
         // First connect mutation
         expect(result.relationMutations[0].sql,
-            contains('INSERT INTO "_SlotOfAppointmentToUser"'));
+            contains('INSERT INTO "_GreenhouseShiftToUser"'));
         expect(result.relationMutations[0].sql,
             contains('ON CONFLICT DO NOTHING'));
-        expect(result.relationMutations[0].args, ['slot-123', 'user-1']);
+        expect(result.relationMutations[0].args, ['shift-123', 'user-1']);
 
         // Second connect mutation
-        expect(result.relationMutations[1].args, ['slot-123', 'user-2']);
+        expect(result.relationMutations[1].args, ['shift-123', 'user-2']);
       });
 
       test('compileWithRelations extracts disconnect operations for M2M', () {
         final query = JsonQueryBuilder()
-            .model('SlotOfAppointment')
+            .model('GreenhouseShift')
             .action(QueryAction.update)
-            .where({'id': 'slot-123'}).data({
+            .where({'id': 'shift-123'}).data({
           'users': {
             'disconnect': [
               {'id': 'user-1'},
@@ -2788,21 +2787,21 @@ void main() {
 
         // Main query should be UPDATE
         expect(result.mainQuery.sql, contains('UPDATE'));
-        expect(result.mainQuery.sql, contains('"slot_of_appointments"'));
+        expect(result.mainQuery.sql, contains('"greenhouse_shifts"'));
 
         // Should have 1 disconnect mutation
         expect(result.relationMutations.length, 1);
         expect(result.relationMutations[0].sql,
-            contains('DELETE FROM "_SlotOfAppointmentToUser"'));
+            contains('DELETE FROM "_GreenhouseShiftToUser"'));
         expect(result.relationMutations[0].sql, contains('WHERE'));
-        expect(result.relationMutations[0].args, ['slot-123', 'user-1']);
+        expect(result.relationMutations[0].args, ['shift-123', 'user-1']);
       });
 
       test('compileWithRelations handles mixed connect and disconnect', () {
         final query = JsonQueryBuilder()
-            .model('SlotOfAppointment')
+            .model('GreenhouseShift')
             .action(QueryAction.update)
-            .where({'id': 'slot-123'}).data({
+            .where({'id': 'shift-123'}).data({
           'users': {
             'connect': [
               {'id': 'user-new'},
@@ -2820,19 +2819,19 @@ void main() {
 
         // First should be connect (INSERT)
         expect(result.relationMutations[0].sql, contains('INSERT'));
-        expect(result.relationMutations[0].args, ['slot-123', 'user-new']);
+        expect(result.relationMutations[0].args, ['shift-123', 'user-new']);
 
         // Second should be disconnect (DELETE)
         expect(result.relationMutations[1].sql, contains('DELETE'));
-        expect(result.relationMutations[1].args, ['slot-123', 'user-old']);
+        expect(result.relationMutations[1].args, ['shift-123', 'user-old']);
       });
 
       test('compileWithRelations preserves regular fields', () {
         final query = JsonQueryBuilder()
-            .model('SlotOfAppointment')
+            .model('GreenhouseShift')
             .action(QueryAction.create)
             .data({
-          'id': 'slot-456',
+          'id': 'shift-456',
           'startsAt': '2024-01-01T10:00:00Z',
           'endsAt': '2024-01-01T11:00:00Z',
           'users': {
@@ -2850,17 +2849,17 @@ void main() {
         expect(result.mainQuery.sql, contains('"endsAt"'));
 
         // Args should include all regular field values
-        expect(result.mainQuery.args, contains('slot-456'));
+        expect(result.mainQuery.args, contains('shift-456'));
         expect(result.mainQuery.args, contains('2024-01-01T10:00:00Z'));
         expect(result.mainQuery.args, contains('2024-01-01T11:00:00Z'));
       });
 
       test('compileWithRelations returns empty mutations when no M2M ops', () {
         final query = JsonQueryBuilder()
-            .model('SlotOfAppointment')
+            .model('GreenhouseShift')
             .action(QueryAction.create)
             .data({
-          'id': 'slot-789',
+          'id': 'shift-789',
           'startsAt': '2024-01-01T10:00:00Z',
         }).build();
 
@@ -2872,10 +2871,10 @@ void main() {
 
       test('compileWithRelations handles single connect item (not array)', () {
         final query = JsonQueryBuilder()
-            .model('SlotOfAppointment')
+            .model('GreenhouseShift')
             .action(QueryAction.create)
             .data({
-          'id': 'slot-single',
+          'id': 'shift-single',
           'startsAt': '2024-01-01T10:00:00Z',
           'users': {
             'connect': {'id': 'user-single'},
@@ -2886,7 +2885,7 @@ void main() {
 
         expect(result.relationMutations.length, 1);
         expect(
-            result.relationMutations[0].args, ['slot-single', 'user-single']);
+            result.relationMutations[0].args, ['shift-single', 'user-single']);
       });
 
       test('MySQL provider uses INSERT IGNORE for connect', () {
@@ -2896,10 +2895,10 @@ void main() {
         );
 
         final query = JsonQueryBuilder()
-            .model('SlotOfAppointment')
+            .model('GreenhouseShift')
             .action(QueryAction.create)
             .data({
-          'id': 'slot-123',
+          'id': 'shift-123',
           'startsAt': '2024-01-01T10:00:00Z',
           'users': {
             'connect': [
@@ -2920,10 +2919,10 @@ void main() {
         );
 
         final query = JsonQueryBuilder()
-            .model('SlotOfAppointment')
+            .model('GreenhouseShift')
             .action(QueryAction.create)
             .data({
-          'id': 'slot-123',
+          'id': 'shift-123',
           'startsAt': '2024-01-01T10:00:00Z',
           'users': {
             'connect': [
@@ -2945,15 +2944,15 @@ void main() {
       setUp(() {
         m2mSchema = SchemaRegistry();
 
-        // Appointment (base model)
+        // Greenhouse (base model)
         m2mSchema.registerModel(ModelSchema(
-          name: 'Appointment',
-          tableName: 'Appointment',
+          name: 'Greenhouse',
+          tableName: 'Greenhouse',
           fields: {
             'id': FieldInfo.id(name: 'id', type: 'String'),
-            'webinarId': const FieldInfo(
-              name: 'webinarId',
-              columnName: 'webinarId',
+            'fernId': const FieldInfo(
+              name: 'fernId',
+              columnName: 'fernId',
               type: 'String',
             ),
             'createdAt': const FieldInfo(
@@ -2963,23 +2962,23 @@ void main() {
             ),
           },
           relations: {
-            'slots': RelationInfo.oneToMany(
-              name: 'slots',
-              targetModel: 'SlotOfAppointment',
-              foreignKey: 'appointmentId',
+            'shifts': RelationInfo.oneToMany(
+              name: 'shifts',
+              targetModel: 'GreenhouseShift',
+              foreignKey: 'greenhouseId',
             ),
           },
         ));
 
-        // SlotOfAppointment (with M2M to users)
+        // GreenhouseShift (with M2M to users)
         m2mSchema.registerModel(ModelSchema(
-          name: 'SlotOfAppointment',
-          tableName: 'SlotOfAppointment',
+          name: 'GreenhouseShift',
+          tableName: 'GreenhouseShift',
           fields: {
             'id': FieldInfo.id(name: 'id', type: 'String'),
-            'appointmentId': const FieldInfo(
-              name: 'appointmentId',
-              columnName: 'appointmentId',
+            'greenhouseId': const FieldInfo(
+              name: 'greenhouseId',
+              columnName: 'greenhouseId',
               type: 'String',
             ),
             'startsAt': const FieldInfo(
@@ -2992,7 +2991,7 @@ void main() {
             'user': RelationInfo.manyToMany(
               name: 'user',
               targetModel: 'users',
-              joinTable: '_SlotOfAppointmentToUser',
+              joinTable: '_GreenhouseShiftToUser',
               joinColumn: 'A',
               inverseJoinColumn: 'B',
             ),
@@ -3032,37 +3031,37 @@ void main() {
       test('nested M2M include generates correct SQL with junction table JOINs',
           () {
         final query = JsonQueryBuilder()
-            .model('Appointment')
+            .model('Greenhouse')
             .action(QueryAction.findMany)
             .where({
-          'webinarId': {
-            'in': ['w-1']
+          'fernId': {
+            'in': ['fern-1']
           },
         }).include({
-          'slots': {
+          'shifts': {
             'include': {'user': true},
           },
         }).build();
 
         final result = compilerWithSchema.compile(query);
 
-        // Should JOIN SlotOfAppointment (oneToMany)
-        expect(result.sql, contains('LEFT JOIN "SlotOfAppointment"'));
+        // Should JOIN GreenhouseShift (oneToMany)
+        expect(result.sql, contains('LEFT JOIN "GreenhouseShift"'));
 
         // Should JOIN the M2M junction table
-        expect(result.sql, contains('LEFT JOIN "_SlotOfAppointmentToUser"'));
+        expect(result.sql, contains('LEFT JOIN "_GreenhouseShiftToUser"'));
 
         // Should JOIN the users table
         expect(result.sql, contains('LEFT JOIN "users"'));
 
         // Should have column aliases for user fields
-        expect(result.sql, contains('"slots.user__id"'));
-        expect(result.sql, contains('"slots.user__name"'));
-        expect(result.sql, contains('"slots.user__image"'));
+        expect(result.sql, contains('"shifts.user__id"'));
+        expect(result.sql, contains('"shifts.user__name"'));
+        expect(result.sql, contains('"shifts.user__image"'));
 
-        // Should have column aliases for slot fields
-        expect(result.sql, contains('"slots__id"'));
-        expect(result.sql, contains('"slots__appointmentId"'));
+        // Should have column aliases for shift fields
+        expect(result.sql, contains('"shifts__id"'));
+        expect(result.sql, contains('"shifts__greenhouseId"'));
       });
 
       test(
@@ -3074,94 +3073,94 @@ void main() {
         );
 
         final compiled = relationCompiler.compile(
-          baseModel: 'Appointment',
+          baseModel: 'Greenhouse',
           baseAlias: 't0',
           include: {
-            'slots': {
+            'shifts': {
               'include': {'user': true},
             },
           },
         );
 
-        // Simulate flat JOIN rows: appointment apt-1 has slot-1 with 2 users
-        // and slot-2 with 1 user. Due to JOINs, rows are multiplied.
+        // Simulate flat JOIN rows: greenhouse house-1 has shift-1 with 2 users
+        // and shift-2 with 1 user. Due to JOINs, rows are multiplied.
         final flatRows = [
           {
-            'id': 'apt-1',
-            'webinarId': 'w-1',
+            'id': 'house-1',
+            'fernId': 'fern-1',
             'createdAt': '2024-01-01T00:00:00Z',
-            'slots__id': 'slot-1',
-            'slots__appointmentId': 'apt-1',
-            'slots__startsAt': '2024-01-15T09:00:00Z',
-            'slots.user__id': 'user-A',
-            'slots.user__name': 'Alice',
-            'slots.user__image': 'alice.jpg',
+            'shifts__id': 'shift-1',
+            'shifts__greenhouseId': 'house-1',
+            'shifts__startsAt': '2024-01-15T09:00:00Z',
+            'shifts.user__id': 'user-A',
+            'shifts.user__name': 'Alice',
+            'shifts.user__image': 'alice.jpg',
           },
           {
-            'id': 'apt-1',
-            'webinarId': 'w-1',
+            'id': 'house-1',
+            'fernId': 'fern-1',
             'createdAt': '2024-01-01T00:00:00Z',
-            'slots__id': 'slot-1',
-            'slots__appointmentId': 'apt-1',
-            'slots__startsAt': '2024-01-15T09:00:00Z',
-            'slots.user__id': 'user-B',
-            'slots.user__name': 'Bob',
-            'slots.user__image': 'bob.jpg',
+            'shifts__id': 'shift-1',
+            'shifts__greenhouseId': 'house-1',
+            'shifts__startsAt': '2024-01-15T09:00:00Z',
+            'shifts.user__id': 'user-B',
+            'shifts.user__name': 'Bob',
+            'shifts.user__image': 'bob.jpg',
           },
           {
-            'id': 'apt-1',
-            'webinarId': 'w-1',
+            'id': 'house-1',
+            'fernId': 'fern-1',
             'createdAt': '2024-01-01T00:00:00Z',
-            'slots__id': 'slot-2',
-            'slots__appointmentId': 'apt-1',
-            'slots__startsAt': '2024-01-15T14:00:00Z',
-            'slots.user__id': 'user-C',
-            'slots.user__name': 'Carol',
-            'slots.user__image': 'carol.jpg',
+            'shifts__id': 'shift-2',
+            'shifts__greenhouseId': 'house-1',
+            'shifts__startsAt': '2024-01-15T14:00:00Z',
+            'shifts.user__id': 'user-C',
+            'shifts.user__name': 'Carol',
+            'shifts.user__image': 'carol.jpg',
           },
         ];
 
         final deserializer = RelationDeserializer(schema: m2mSchema);
         final results = deserializer.deserialize(
           rows: flatRows,
-          baseModel: 'Appointment',
+          baseModel: 'Greenhouse',
           columnAliases: compiled.columnAliases,
           includedRelations: compiled.includedRelations,
         );
 
-        // Should produce 1 appointment
+        // Should produce 1 greenhouse
         expect(results, hasLength(1));
-        final apt = results.first;
-        expect(apt['id'], equals('apt-1'));
-        expect(apt['webinarId'], equals('w-1'));
+        final house = results.first;
+        expect(house['id'], equals('house-1'));
+        expect(house['fernId'], equals('fern-1'));
 
-        // Should have 'slots' key with a list
-        expect(apt.containsKey('slots'), isTrue,
-            reason: 'Appointment should contain slots relation');
-        final slots = apt['slots'] as List;
-        expect(slots, hasLength(2), reason: 'Should have 2 unique slots');
+        // Should have 'shifts' key with a list
+        expect(house.containsKey('shifts'), isTrue,
+            reason: 'Greenhouse should contain shifts relation');
+        final shifts = house['shifts'] as List;
+        expect(shifts, hasLength(2), reason: 'Should have 2 unique shifts');
 
-        // Slot 1 should have 2 users
-        final slot1 = slots.firstWhere(
-                (s) => (s as Map<String, dynamic>)['id'] == 'slot-1')
+        // Shift 1 should have 2 users
+        final shift1 = shifts.firstWhere(
+                (s) => (s as Map<String, dynamic>)['id'] == 'shift-1')
             as Map<String, dynamic>;
-        expect(slot1['appointmentId'], equals('apt-1'));
-        expect(slot1.containsKey('user'), isTrue,
-            reason: 'Slot should contain user M2M relation');
-        final users1 = slot1['user'] as List;
+        expect(shift1['greenhouseId'], equals('house-1'));
+        expect(shift1.containsKey('user'), isTrue,
+            reason: 'Shift should contain user M2M relation');
+        final users1 = shift1['user'] as List;
         expect(users1, hasLength(2),
-            reason: 'Slot-1 should have 2 users (Alice, Bob)');
+            reason: 'Shift-1 should have 2 users (Alice, Bob)');
         final userIds1 =
             users1.map((u) => (u as Map<String, dynamic>)['id']).toSet();
         expect(userIds1, containsAll(['user-A', 'user-B']));
 
-        // Slot 2 should have 1 user
-        final slot2 = slots.firstWhere(
-                (s) => (s as Map<String, dynamic>)['id'] == 'slot-2')
+        // Shift 2 should have 1 user
+        final shift2 = shifts.firstWhere(
+                (s) => (s as Map<String, dynamic>)['id'] == 'shift-2')
             as Map<String, dynamic>;
-        final users2 = slot2['user'] as List;
+        final users2 = shift2['user'] as List;
         expect(users2, hasLength(1),
-            reason: 'Slot-2 should have 1 user (Carol)');
+            reason: 'Shift-2 should have 1 user (Carol)');
         expect((users2.first as Map<String, dynamic>)['id'], equals('user-C'));
         expect((users2.first as Map<String, dynamic>)['name'], equals('Carol'));
         expect((users2.first as Map<String, dynamic>)['image'],
@@ -3175,10 +3174,10 @@ void main() {
         );
 
         final compiled = relationCompiler.compile(
-          baseModel: 'Appointment',
+          baseModel: 'Greenhouse',
           baseAlias: 't0',
           include: {
-            'slots': {
+            'shifts': {
               'include': {'user': true},
             },
           },
@@ -3187,34 +3186,34 @@ void main() {
         // Flat rows where user columns are all null (no users enrolled)
         final flatRows = [
           {
-            'id': 'apt-1',
-            'webinarId': 'w-1',
+            'id': 'house-1',
+            'fernId': 'fern-1',
             'createdAt': '2024-01-01T00:00:00Z',
-            'slots__id': 'slot-1',
-            'slots__appointmentId': 'apt-1',
-            'slots__startsAt': '2024-01-15T09:00:00Z',
-            'slots.user__id': null,
-            'slots.user__name': null,
-            'slots.user__image': null,
+            'shifts__id': 'shift-1',
+            'shifts__greenhouseId': 'house-1',
+            'shifts__startsAt': '2024-01-15T09:00:00Z',
+            'shifts.user__id': null,
+            'shifts.user__name': null,
+            'shifts.user__image': null,
           },
         ];
 
         final deserializer = RelationDeserializer(schema: m2mSchema);
         final results = deserializer.deserialize(
           rows: flatRows,
-          baseModel: 'Appointment',
+          baseModel: 'Greenhouse',
           columnAliases: compiled.columnAliases,
           includedRelations: compiled.includedRelations,
         );
 
         expect(results, hasLength(1));
-        final apt = results.first;
-        final slots = apt['slots'] as List;
-        expect(slots, hasLength(1));
+        final house = results.first;
+        final shifts = house['shifts'] as List;
+        expect(shifts, hasLength(1));
 
-        final slot1 = slots.first as Map<String, dynamic>;
-        expect(slot1.containsKey('user'), isTrue);
-        final users = slot1['user'] as List;
+        final shift1 = shifts.first as Map<String, dynamic>;
+        expect(shift1.containsKey('user'), isTrue);
+        final users = shift1['user'] as List;
         expect(users, isEmpty,
             reason: 'M2M with null PKs should return empty list');
       });
@@ -3470,7 +3469,7 @@ void main() {
         );
 
         final query = JsonQueryBuilder()
-            .model('ConsultantProfile')
+            .model('MasterGrower')
             .action(QueryAction.findMany)
             .build();
 
@@ -3481,8 +3480,8 @@ void main() {
               (e) => e.message,
               'message',
               allOf([
-                contains('Model "ConsultantProfile" not found'),
-                contains('.model(\'consultant_profile\')'),
+                contains('Model "MasterGrower" not found'),
+                contains('.model(\'master_grower\')'),
               ]),
             ),
           ),
@@ -4120,14 +4119,14 @@ void main() {
         for (final provider in ['sqlite', 'mysql']) {
           final compiler = SqlCompiler(provider: provider);
           final q = JsonQueryBuilder()
-              .model('Consultant')
+              .model('Grower')
               .action(QueryAction.findMany)
               .computed({
             'minPrice': ComputedField.min(
               'price',
-              from: 'Plan',
+              from: 'Packet',
               where: {
-                'consultantId': const FieldRef('id'),
+                'growerId': const FieldRef('id'),
                 'active': true,
                 'currency': 'USD',
               },

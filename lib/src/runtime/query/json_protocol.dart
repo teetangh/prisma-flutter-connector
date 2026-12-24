@@ -200,10 +200,10 @@ class JsonQueryBuilder {
   /// Example:
   /// ```dart
   /// JsonQueryBuilder()
-  ///   .model('SlotOfAppointment')
+  ///   .model('GreenhouseShift')
   ///   .action(QueryAction.findMany)
-  ///   .includeRequired({'appointment': true})  // INNER JOIN
-  ///   .include({'consultation': true})          // LEFT JOIN
+  ///   .includeRequired({'greenhouse': true})  // INNER JOIN
+  ///   .include({'orchid': true})              // LEFT JOIN
   ///   .build();
   /// ```
   JsonQueryBuilder includeRequired(Map<String, dynamic> relations) {
@@ -220,7 +220,7 @@ class JsonQueryBuilder {
   /// ```dart
   /// // Simple DISTINCT
   /// JsonQueryBuilder()
-  ///   .model('SlotOfAppointment')
+  ///   .model('GreenhouseShift')
   ///   .action(QueryAction.findMany)
   ///   .distinct()
   ///   .selectFields(['startsAt', 'endsAt'])
@@ -308,11 +308,11 @@ class JsonQueryBuilder {
   /// ```dart
   /// .computed({
   ///   'minPrice': ComputedField.min('price',
-  ///     from: 'ConsultationPlan',
-  ///     where: {'consultantProfileId': FieldRef('id')}),
+  ///     from: 'SeedPacket',
+  ///     where: {'masterGrowerId': FieldRef('id')}),
   ///   'priceCurrency': ComputedField.first('priceCurrency',
-  ///     from: 'ConsultationPlan',
-  ///     where: {'consultantProfileId': FieldRef('id')},
+  ///     from: 'SeedPacket',
+  ///     where: {'masterGrowerId': FieldRef('id')},
   ///     orderBy: {'price': 'asc'}),
   /// })
   /// ```
@@ -320,12 +320,12 @@ class JsonQueryBuilder {
   /// Generates SQL like:
   /// ```sql
   /// SELECT *,
-  ///   (SELECT MIN("price") FROM "ConsultationPlan"
-  ///    WHERE "consultantProfileId" = t0."id") AS "minPrice",
-  ///   (SELECT "priceCurrency" FROM "ConsultationPlan"
-  ///    WHERE "consultantProfileId" = t0."id"
+  ///   (SELECT MIN("price") FROM "SeedPacket"
+  ///    WHERE "masterGrowerId" = t0."id") AS "minPrice",
+  ///   (SELECT "priceCurrency" FROM "SeedPacket"
+  ///    WHERE "masterGrowerId" = t0."id"
   ///    ORDER BY "price" ASC LIMIT 1) AS "priceCurrency"
-  /// FROM "ConsultantProfile" t0
+  /// FROM "MasterGrower" t0
   /// ```
   JsonQueryBuilder computed(Map<String, ComputedField> fields) {
     _computed = fields;
@@ -510,12 +510,12 @@ class FilterOperators {
   /// Example:
   /// ```dart
   /// .where({
-  ///   'consultationPlans': FilterOperators.some({
+  ///   'seedPackets': FilterOperators.some({
   ///     'price': FilterOperators.lte(5000)
   ///   })
   /// })
   /// ```
-  /// Generates: EXISTS (SELECT 1 FROM "ConsultationPlan" WHERE ... AND price <= 5000)
+  /// Generates: EXISTS (SELECT 1 FROM "SeedPacket" WHERE ... AND price <= 5000)
   static Map<String, dynamic> some(Map<String, dynamic> where) =>
       {'some': where};
 
@@ -597,10 +597,10 @@ class FilterOperators {
   /// Example:
   /// ```dart
   /// .where({
-  ///   'requestStatus': FilterOperators.notInOrNull(['CANCELLED', 'REJECTED', 'EXPIRED'])
+  ///   'inspectionStatus': FilterOperators.notInOrNull(['CANCELLED', 'REJECTED', 'EXPIRED'])
   /// })
   /// ```
-  /// Generates: ("requestStatus" NOT IN ('CANCELLED', 'REJECTED', 'EXPIRED') OR "requestStatus" IS NULL)
+  /// Generates: ("inspectionStatus" NOT IN ('CANCELLED', 'REJECTED', 'EXPIRED') OR "inspectionStatus" IS NULL)
   static Map<String, dynamic> notInOrNull(List<dynamic> values) =>
       {'notInOrNull': values};
 
@@ -636,22 +636,22 @@ class FilterOperators {
   /// .where({
   ///   'OR': [
   ///     FilterOperators.relationPath(
-  ///       'appointment.consultation.consultationPlan',
-  ///       {'consultantProfileId': profileId},
+  ///       'greenhouse.orchid.seedPacket',
+  ///       {'masterGrowerId': growerId},
   ///     ),
   ///     FilterOperators.relationPath(
-  ///       'appointment.subscription.subscriptionPlan',
-  ///       {'consultantProfileId': profileId},
+  ///       'greenhouse.fern.sporePacket',
+  ///       {'masterGrowerId': growerId},
   ///     ),
   ///   ],
   /// })
   /// ```
   /// Generates:
   /// ```sql
-  /// EXISTS (SELECT 1 FROM "Appointment" rp1
-  ///   LEFT JOIN "Consultation" rp2 ON ...
-  ///   LEFT JOIN "ConsultationPlan" rp3 ON ...
-  ///   WHERE rp3."consultantProfileId" = $1 AND rp1.id = t0."appointmentId")
+  /// EXISTS (SELECT 1 FROM "Greenhouse" rp1
+  ///   LEFT JOIN "Orchid" rp2 ON ...
+  ///   LEFT JOIN "SeedPacket" rp3 ON ...
+  ///   WHERE rp3."masterGrowerId" = $1 AND rp1.id = t0."greenhouseId")
   /// ```
   static Map<String, dynamic> relationPath(
     String path,

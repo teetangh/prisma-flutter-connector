@@ -11,11 +11,11 @@ void main() {
     late PrismaParser parser;
 
     const schema = '''
-model Wallet {
+model SeedVault {
   id           String @id @default(cuid())
-  balancePaise BigInt @default(0)
-  limitPaise   BigInt?
-  totalPaise   BigInt
+  storedGrams BigInt @default(0)
+  limitGrams   BigInt?
+  totalGrams   BigInt
 }
 ''';
 
@@ -23,7 +23,7 @@ model Wallet {
       parser = PrismaParser();
     });
 
-    String generateWallet() {
+    String generateSeedVault() {
       final parsed = parser.parse(schema);
       final generator = CbModelGenerator(parsed);
       return generator.generateModel(parsed.models.first);
@@ -33,94 +33,94 @@ model Wallet {
       test(
           'BigInt field with literal default is a required param (no '
           '@Default — BigInt has no const constructor)', () {
-        final flat = flatten(generateWallet());
+        final flat = flatten(generateSeedVault());
 
-        expect(flat, contains('required BigInt balancePaise'));
+        expect(flat, contains('required BigInt storedGrams'));
         // No @Default annotation may appear anywhere in the file: cuid() is
         // a runtime default and @Default(0) on a BigInt would not compile.
         expect(flat, isNot(contains('@Default(')));
       });
 
       test('required BigInt without default stays required', () {
-        final flat = flatten(generateWallet());
+        final flat = flatten(generateSeedVault());
 
-        expect(flat, contains('required BigInt totalPaise'));
+        expect(flat, contains('required BigInt totalGrams'));
       });
 
       test('optional BigInt is nullable', () {
-        final flat = flatten(generateWallet());
+        final flat = flatten(generateSeedVault());
 
-        expect(flat, contains('BigInt? limitPaise'));
+        expect(flat, contains('BigInt? limitGrams'));
       });
     });
 
     group('fromJson', () {
       test("BigInt with default falls back to BigInt.parse('<default>')", () {
-        final flat = flatten(generateWallet());
+        final flat = flatten(generateSeedVault());
 
         expect(
             flat,
-            contains("balancePaise: json['balancePaise'] != null "
-                "? BigInt.parse(json['balancePaise'].toString()) "
+            contains("storedGrams: json['storedGrams'] != null "
+                "? BigInt.parse(json['storedGrams'].toString()) "
                 ": BigInt.parse('0')"));
       });
 
       test('required BigInt without default uses plain BigInt.parse', () {
-        final flat = flatten(generateWallet());
+        final flat = flatten(generateSeedVault());
 
         expect(
             flat,
             contains(
-                "totalPaise: BigInt.parse(json['totalPaise'].toString())"));
+                "totalGrams: BigInt.parse(json['totalGrams'].toString())"));
         // Not null-guarded and no fallback
-        expect(flat, isNot(contains("json['totalPaise'] != null")));
+        expect(flat, isNot(contains("json['totalGrams'] != null")));
       });
 
       test('optional BigInt uses null-guarded parse', () {
-        final flat = flatten(generateWallet());
+        final flat = flatten(generateSeedVault());
 
         expect(
             flat,
-            contains("limitPaise: json['limitPaise'] != null "
-                "? BigInt.parse(json['limitPaise'].toString()) "
+            contains("limitGrams: json['limitGrams'] != null "
+                "? BigInt.parse(json['limitGrams'].toString()) "
                 ": null"));
       });
     });
 
     group('toJson', () {
       test('serializes BigInt via .toString()', () {
-        final flat = flatten(generateWallet());
+        final flat = flatten(generateSeedVault());
 
-        // balancePaise is non-nullable in the model (required param)
-        expect(flat, contains("'balancePaise': balancePaise.toString()"));
-        expect(flat, contains("'totalPaise': totalPaise.toString()"));
-        // limitPaise is nullable → null-aware toString
-        expect(flat, contains("'limitPaise': limitPaise?.toString()"));
+        // storedGrams is non-nullable in the model (required param)
+        expect(flat, contains("'storedGrams': storedGrams.toString()"));
+        expect(flat, contains("'totalGrams': totalGrams.toString()"));
+        // limitGrams is nullable → null-aware toString
+        expect(flat, contains("'limitGrams': limitGrams?.toString()"));
       });
     });
 
-    group('CreateWalletInput', () {
+    group('CreateSeedVaultInput', () {
       test(
           'BigInt with default is nullable WITHOUT @Default — the database '
           'applies the schema default when omitted', () {
-        final code = generateWallet();
+        final code = generateSeedVault();
         final flat = flatten(code);
 
-        // Isolate the CreateWalletInput class body
-        final start = flat.indexOf('class CreateWalletInput');
+        // Isolate the CreateSeedVaultInput class body
+        final start = flat.indexOf('class CreateSeedVaultInput');
         expect(start, greaterThanOrEqualTo(0));
         final end = flat.indexOf('class ', start + 1);
         final createInput = flat.substring(start, end);
 
-        expect(createInput, contains('BigInt? balancePaise'));
+        expect(createInput, contains('BigInt? storedGrams'));
         expect(createInput, isNot(contains('@Default(')));
         // Required BigInt without schema default is still required
-        expect(createInput, contains('required BigInt totalPaise'));
+        expect(createInput, contains('required BigInt totalGrams'));
         // CreateInput toJson serializes BigInt via toString and skips nulls
         expect(
             createInput,
-            contains("if (balancePaise != null) "
-                "'balancePaise': balancePaise?.toString()"));
+            contains("if (storedGrams != null) "
+                "'storedGrams': storedGrams?.toString()"));
       });
     });
   });
