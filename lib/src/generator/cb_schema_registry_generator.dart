@@ -170,8 +170,8 @@ class CbSchemaRegistryGenerator {
       }
 
       if (_hasFields(opposite)) {
-        // The target owns the foreign key (e.g. Program.licensedSeatConfig
-        // where LicensedSeatConfig.programId holds it): the non-owning side of
+        // The target owns the foreign key (e.g. Greenhouse.mistingZoneConfig
+        // where MistingZoneConfig.greenhouseId holds it): the non-owning side of
         // a one-to-one, joined through the target's key back to this model.
         final backFk =
             _resolveFkColumn(targetModel, opposite!.relationFromFields!.first);

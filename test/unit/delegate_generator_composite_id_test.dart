@@ -13,13 +13,13 @@ void main() {
     test('composite @@id models get unique-keyed methods via the compound key',
         () {
       const schema = '''
-model OrgInvoiceCounter {
-  organizationId String
-  fiscalYear     String
+model OrchidBatchCounter {
+  greenhouseId String
+  harvestYear     String
   lastNumber     Int    @default(0)
 
-  @@id([organizationId, fiscalYear])
-  @@map("org_invoice_counters")
+  @@id([greenhouseId, harvestYear])
+  @@map("orchid_batch_counters")
 }
 ''';
 
@@ -31,12 +31,12 @@ model OrgInvoiceCounter {
       final code = generator.generateDelegate(parsed.models.first);
 
       expect(code, contains('findUnique'));
-      expect(code, contains('OrgInvoiceCounterWhereUniqueInput'));
+      expect(code, contains('OrchidBatchCounterWhereUniqueInput'));
       expect(code, contains('findMany'));
       expect(code, contains('updateMany'));
       expect(code, contains('deleteMany'));
       // @@map flows into the generated table name
-      expect(code, contains('org_invoice_counters'));
+      expect(code, contains('orchid_batch_counters'));
     });
 
     test('model with no field-level or composite unique omits unique methods',
@@ -151,12 +151,12 @@ model User {
 
     test('upsert IS generated for composite-@@id models', () {
       const schema = '''
-model OrgInvoiceCounter {
-  organizationId String
-  fiscalYear     String
+model OrchidBatchCounter {
+  greenhouseId String
+  harvestYear     String
   lastNumber     Int    @default(0)
 
-  @@id([organizationId, fiscalYear])
+  @@id([greenhouseId, harvestYear])
 }
 ''';
       final parsed = parser.parse(schema);

@@ -151,13 +151,13 @@ after upgrading (`dart run prisma_flutter_connector:generate ...`, then
 ### Fixed: two relations could generate the same nested-write class
 
 - The nested-write input for a relation is named `<Model><Field>WriteInput`.
-  Two relations can spell the same name: `Organization.invoiceReceipts` and
-  `OrganizationInvoice.receipts` both produced
-  `OrganizationInvoiceReceiptsWriteInput`, so the generated `index.dart`
+  Two relations can spell the same name: `Greenhouse.batchLabels` and
+  `GreenhouseBatch.labels` both produced
+  `GreenhouseBatchLabelsWriteInput`, so the generated `index.dart`
   exported one name from two files and did not compile.
 - When a name is ambiguous, every relation that shares it now gets
-  `<Model>_<Field>WriteInput` (`Organization_InvoiceReceiptsWriteInput`,
-  `OrganizationInvoice_ReceiptsWriteInput`). Names that are not ambiguous are
+  `<Model>_<Field>WriteInput` (`Greenhouse_BatchLabelsWriteInput`,
+  `GreenhouseBatch_LabelsWriteInput`). Names that are not ambiguous are
   unchanged. A generated file that contains such a name ignores
   `camel_case_types`.
 
@@ -197,8 +197,8 @@ transaction execution, and hardens repository security.
 
 ## [0.9.0] - 2026-07-24
 
-The **null-semantics** release — closes the gaps found while migrating the
-familiarise backend to a fully typed data layer, and completes the raw-helper
+The **null-semantics** release — closes the gaps found while migrating an
+existing backend to a fully typed data layer, and completes the raw-helper
 deprecation cycle.
 
 ### Added
@@ -398,10 +398,10 @@ and composite-key addressing — retiring the need for hand-built
 
 #### Parser: `@map` / `@@map` support
 - **Model-level `@@map("table_name")`** is now parsed into `PrismaModel.dbName`, so generated delegates and the schema registry target the mapped database table (e.g., `model User { ... @@map("users") }` → `FROM "users"`). Explicit `@@map` takes precedence over reserved-keyword renames.
-- **Field-level `@map("column_name")`** is now parsed into `PrismaField.dbName`, flowing into generated `@JsonKey` annotations, JSON serialization keys, and schema-registry column names (e.g., `status AppointmentStatus @map("requestStatus")`). Priority: explicit `@map` > reserved-keyword rename > PascalCase normalization.
+- **Field-level `@map("column_name")`** is now parsed into `PrismaField.dbName`, flowing into generated `@JsonKey` annotations, JSON serialization keys, and schema-registry column names (e.g., `status OrchidStatus @map("inspectionStatus")`). Priority: explicit `@map` > reserved-keyword rename > PascalCase normalization.
 
 #### SqlCompiler: field → column translation for `@map`-ed fields
-- **WHERE keys, INSERT columns, UPDATE SET keys, and ORDER BY keys now resolve Dart field names to database column names** via the schema registry (`where: {'status': ...}` compiles to `"requestStatus" = $1` when the field carries `@map("requestStatus")`). This makes typed-delegate CRUD correct on mapped columns end-to-end — generated Create/Update/Where inputs emit Dart field names, which the compiler now maps.
+- **WHERE keys, INSERT columns, UPDATE SET keys, and ORDER BY keys now resolve Dart field names to database column names** via the schema registry (`where: {'status': ...}` compiles to `"inspectionStatus" = $1` when the field carries `@map("inspectionStatus")`). This makes typed-delegate CRUD correct on mapped columns end-to-end — generated Create/Update/Where inputs emit Dart field names, which the compiler now maps.
 - **Pass-through fallback preserved**: keys that are not registered field names (legacy JsonQueryBuilder callers using literal column names) compile unchanged, including inside `AND`/`OR`/`NOT` recursion.
 
 #### SqlCompiler: `@updatedAt` auto-fill
@@ -409,10 +409,10 @@ and composite-key addressing — retiring the need for hand-built
 - **`update`/`updateMany` refresh `@updatedAt`** unless the caller supplied a value (Prisma semantics). New `FieldInfo.isUpdatedAt` flag, emitted by the registry generator.
 
 #### PostgresAdapter: enum[] / custom array decoding
-- **Custom enum array columns (e.g. `SessionType[]`) now decode to `List<String?>`** instead of raw PostgreSQL wire-format bytes. Handles both the binary ARRAY wire format and text array literals (`{A,B,"c d",NULL}`), with NULL elements preserved.
+- **Custom enum array columns (e.g. `BloomColor[]`) now decode to `List<String?>`** instead of raw PostgreSQL wire-format bytes. Handles both the binary ARRAY wire format and text array literals (`{A,B,"c d",NULL}`), with NULL elements preserved.
 
 #### Registry generator: one-to-one FK on the target model
-- **Relations whose foreign key lives on the TARGET model** (e.g. `Program.licensedSeatConfig` where `LicensedSeatConfig.programId` owns the `@relation`) are now emitted as `isOwner: false` with the target's real FK, instead of fabricating a nonexistent `<fieldName>Id` column on the parent — fixes `column tN.id does not exist` on nested includes.
+- **Relations whose foreign key lives on the TARGET model** (e.g. `Greenhouse.mistingZoneConfig` where `MistingZoneConfig.greenhouseId` owns the `@relation`) are now emitted as `isOwner: false` with the target's real FK, instead of fabricating a nonexistent `<fieldName>Id` column on the parent — fixes `column tN.id does not exist` on nested includes.
 
 ### Fixed
 
@@ -428,15 +428,15 @@ and composite-key addressing — retiring the need for hand-built
 ### Fixed
 
 #### Parser: Brace-counting for model body extraction
-- **Fixed inline comments with `{` or `}` truncating model parsing** — e.g., `preferences Json? // e.g., { preferredDates: [] }` caused everything after the `}` in the comment to be lost (userId, webinarId, classId fields dropped from Waitlist model)
+- **Fixed inline comments with `{` or `}` truncating model parsing** — e.g., `preferences Json? // e.g., { bloomMonths: [] }` caused everything after the `}` in the comment to be lost (userId, fernId, classId fields dropped from a PlantTag model)
 - Replaced `[^}]+` regex with brace-counting `_extractBlocks()` method for both model and enum parsing
 
 #### Parser: Implicit relation detection
-- **Fixed fields referencing other models not being marked as relations** when they lack an explicit `@relation` attribute (e.g., `subDomains SubDomain[]` on Domain)
+- **Fixed fields referencing other models not being marked as relations** when they lack an explicit `@relation` attribute (e.g., `subFamilies SubFamily[]` on PlantFamily)
 - Parser now checks if `fieldType` is a known model name in addition to checking for `@relation`
 
 #### Schema Registry: Correct FK for multi-relation models
-- **Fixed wrong foreign key when a model has multiple relations to the same target** (e.g., ModerationReport has both `reportedBy` and `targetUser` pointing to User)
+- **Fixed wrong foreign key when a model has multiple relations to the same target** (e.g., PlantInspection has both `requestedBy` and `inspectedBy` pointing to User)
 - Now uses the field's own `@relation(fields: [...])` first instead of picking the first matching relation on the model
 
 ## [0.5.4] - 2026-03-28
@@ -578,7 +578,7 @@ These methods unlock migration of ~160 more JsonQueryBuilder usages that previou
 
 #### Nested Include Deserialization Bug
 - **Fixed nested includes returning data under incorrect object keys**
-  - When using nested includes like `{'consultantProfile': {'include': {'user': true}}}`, the nested relation data was stored under the full path key (e.g., `'consultantProfile.user'`) instead of the immediate field name (`'user'`)
+  - When using nested includes like `{'masterGrower': {'include': {'user': true}}}`, the nested relation data was stored under the full path key (e.g., `'masterGrower.user'`) instead of the immediate field name (`'user'`)
   - Root cause: `IncludedRelation.name` stored the full dot-separated path, which was then used as the object key during deserialization
   - Fix: Added `fieldName` field to `IncludedRelation` to store the immediate relation name separately from the full path (used for column prefix matching)
 
@@ -591,11 +591,11 @@ These methods unlock migration of ~160 more JsonQueryBuilder usages that previou
 ```dart
 // Query with nested include:
 final query = JsonQueryBuilder()
-    .model('ConsultationPlan')
+    .model('SeedPacket')
     .action(QueryAction.findUnique)
-    .where({'id': 'plan-123'})
+    .where({'id': 'packet-123'})
     .include({
-      'consultantProfile': {
+      'masterGrower': {
         'include': {'user': true}
       }
     })
@@ -603,17 +603,17 @@ final query = JsonQueryBuilder()
 
 // Before fix (broken):
 {
-  'id': 'plan-123',
-  'consultantProfile': {'id': 'cp-1', 'headline': '...'},
-  'consultantProfile.user': {'id': 'u-1', 'name': 'John'}  // WRONG: flat key
+  'id': 'packet-123',
+  'masterGrower': {'id': 'mg-1', 'specialty': '...'},
+  'masterGrower.user': {'id': 'u-1', 'name': 'John'}  // WRONG: flat key
 }
 
 // After fix (correct):
 {
-  'id': 'plan-123',
-  'consultantProfile': {
-    'id': 'cp-1',
-    'headline': '...',
+  'id': 'packet-123',
+  'masterGrower': {
+    'id': 'mg-1',
+    'specialty': '...',
     'user': {'id': 'u-1', 'name': 'John'}  // CORRECT: properly nested
   }
 }
@@ -633,7 +633,7 @@ final query = JsonQueryBuilder()
 
 #### Nested Relation Filter Bug
 - **Fixed "missing FROM-clause entry for table" error when using nested relation filters**
-  - When filtering through nested relations like `slots.some({ user.some({ id: '...' }) })`, the generated SQL referenced undefined table aliases
+  - When filtering through nested relations like `shifts.some({ user.some({ id: '...' }) })`, the generated SQL referenced undefined table aliases
   - Root cause: EXISTS subqueries passed `parentAlias: 'sub_$relationName'` to nested `_buildWhereClause` calls, but the FROM clause never defined this alias
   - Fix: Added `targetAlias` parameter to all EXISTS clause builders (`_buildOneToManyExistsClause`, `_buildManyToOneExistsClause`, `_buildManyToManyExistsClause`) and added `AS $targetAlias` to the FROM/JOIN clauses
 
@@ -642,10 +642,10 @@ final query = JsonQueryBuilder()
 ```dart
 // This now works correctly:
 final query = JsonQueryBuilder()
-    .model('Appointment')
+    .model('Greenhouse')
     .action(QueryAction.findMany)
     .where({
-      'slots': FilterOperators.some({
+      'shifts': FilterOperators.some({
         'user': FilterOperators.some({
           'id': userId,
         }),
@@ -654,11 +654,11 @@ final query = JsonQueryBuilder()
     .build();
 
 // Generated SQL now properly defines aliases:
-// EXISTS (SELECT 1 FROM "SlotOfAppointment" AS sub_slots
-//   WHERE sub_slots."appointmentId" = "Appointment"."id"
-//   AND EXISTS (SELECT 1 FROM "_SlotOfAppointmentToUser"
-//     INNER JOIN "users" AS sub_user ON sub_user."id" = "_SlotOfAppointmentToUser"."B"
-//     WHERE "_SlotOfAppointmentToUser"."A" = sub_slots."id"
+// EXISTS (SELECT 1 FROM "GreenhouseShift" AS sub_shifts
+//   WHERE sub_shifts."greenhouseId" = "Greenhouse"."id"
+//   AND EXISTS (SELECT 1 FROM "_GreenhouseShiftToUser"
+//     INNER JOIN "users" AS sub_user ON sub_user."id" = "_GreenhouseShiftToUser"."B"
+//     WHERE "_GreenhouseShiftToUser"."A" = sub_shifts."id"
 //     AND sub_user."id" = $1))
 ```
 
@@ -693,9 +693,9 @@ final query = JsonQueryBuilder()
 #### Example Usage
 
 ```dart
-// Filter appointments where at least one user has a specific email
+// Filter shifts where at least one user has a specific email
 final query = JsonQueryBuilder()
-    .model('SlotOfAppointment')
+    .model('GreenhouseShift')
     .action(QueryAction.findMany)
     .where({
       'user': {
@@ -717,7 +717,7 @@ final query = JsonQueryBuilder()
 
 #### TransactionExecutor Relation Deserialization Bug
 - **Fixed `include()` not deserializing nested relations when executed within transactions**
-  - When using `executeInTransaction()` or `executeQueryAsMaps()` on a `TransactionExecutor`, queries with `include()` were returning flat maps with aliased column names (e.g., `consultationPlanTitle`) instead of properly nested objects (e.g., `{'consultationPlan': {'title': ...}}`)
+  - When using `executeInTransaction()` or `executeQueryAsMaps()` on a `TransactionExecutor`, queries with `include()` were returning flat maps with aliased column names (e.g., `seedPacketTitle`) instead of properly nested objects (e.g., `{'seedPacket': {'title': ...}}`)
   - This happened because `TransactionExecutor` was missing the `RelationDeserializer` logic that exists in `QueryExecutor`
   - Now `TransactionExecutor` properly deserializes relations using the same logic as `QueryExecutor`
 
@@ -732,12 +732,12 @@ final query = JsonQueryBuilder()
 await executor.executeInTransaction((txn) async {
   final result = await txn.executeQueryAsMaps(
     JsonQueryBuilder()
-        .model('Consultation')
+        .model('Orchid')
         .action(QueryAction.findUnique)
-        .where({'id': consultationId})
+        .where({'id': orchidId})
         .include({
-          'consultationPlan': {
-            'include': {'consultantProfile': true}
+          'seedPacket': {
+            'include': {'masterGrower': true}
           }
         })
         .build(),
@@ -746,17 +746,17 @@ await executor.executeInTransaction((txn) async {
   // ✅ Now returns nested objects:
   // {
   //   'id': '...',
-  //   'consultationPlan': {
-  //     'title': 'Premium Consultation',
-  //     'consultantProfile': { ... }
+  //   'seedPacket': {
+  //     'title': 'Premium Orchid',
+  //     'masterGrower': { ... }
   //   }
   // }
 
   // ❌ Previously returned flat keys:
   // {
   //   'id': '...',
-  //   'consultationPlanTitle': 'Premium Consultation',
-  //   'consultationPlanConsultantProfileId': '...'
+  //   'seedPacketTitle': 'Premium Orchid',
+  //   'seedPacketMasterGrowerId': '...'
   // }
 });
 ```
@@ -816,11 +816,11 @@ final query = JsonQueryBuilder()
 ```dart
 // This now works correctly:
 final query = JsonQueryBuilder()
-    .model('ConsultationPlan')
+    .model('SeedPacket')
     .action(QueryAction.findUnique)
-    .where({'id': planId})
+    .where({'id': packetId})
     .include({
-      'consultantProfile': {
+      'masterGrower': {
         'include': {'user': true}  // ✅ Nested include now generates correct JOINs
       }
     })
@@ -873,17 +873,17 @@ final query = JsonQueryBuilder()
 
 ```dart
 // This now works correctly:
-final consultants = await prisma.consultant.findMany(
+final growers = await prisma.grower.findMany(
   include: {
     'user': {'select': {'name': true, 'image': true}},
-    'domain': true,
+    'plantFamily': true,
   },
   computed: {
-    'minPrice': ComputedField.min('price', from: 'ConsultationPlan',
-      where: {'consultantProfileId': FieldRef('id')}),
+    'minPrice': ComputedField.min('price', from: 'SeedPacket',
+      where: {'masterGrowerId': FieldRef('id')}),
   },
 );
-// consultants[0]['minPrice'] now returns the correct value instead of null
+// growers[0]['minPrice'] now returns the correct value instead of null
 ```
 
 ## [0.3.0] - 2025-12-25
@@ -921,10 +921,10 @@ final consultants = await prisma.consultant.findMany(
 // Create with M2M connect
 final result = await executor.executeMutationWithRelations(
   JsonQueryBuilder()
-      .model('SlotOfAppointment')
+      .model('GreenhouseShift')
       .action(QueryAction.create)
       .data({
-        'id': 'slot-123',
+        'id': 'shift-123',
         'startsAt': DateTime.now(),
         'users': {
           'connect': [{'id': 'user-1'}, {'id': 'user-2'}],
@@ -936,9 +936,9 @@ final result = await executor.executeMutationWithRelations(
 // Update with connect/disconnect
 final result = await executor.executeMutationWithRelationsAtomic(
   JsonQueryBuilder()
-      .model('SlotOfAppointment')
+      .model('GreenhouseShift')
       .action(QueryAction.update)
-      .where({'id': 'slot-123'})
+      .where({'id': 'shift-123'})
       .data({
         'users': {
           'connect': [{'id': 'user-new'}],
@@ -971,19 +971,19 @@ New operators for handling NULL values in complex queries (especially with LEFT 
 #### Deep Relation Path Filtering
 - **`FilterOperators.relationPath(path, where)`** - Filter through nested relations
   - Generates efficient EXISTS subqueries with chained JOINs
-  - Supports arbitrary nesting depth (e.g., `appointment.consultation.consultationPlan`)
+  - Supports arbitrary nesting depth (e.g., `greenhouse.orchid.seedPacket`)
   - Works with OR conditions for multiple relation paths
 
 ```dart
 .where({
   'OR': [
     FilterOperators.relationPath(
-      'appointment.consultation.consultationPlan',
-      {'consultantProfileId': profileId},
+      'greenhouse.orchid.seedPacket',
+      {'masterGrowerId': growerId},
     ),
     FilterOperators.relationPath(
-      'appointment.subscription.subscriptionPlan',
-      {'consultantProfileId': profileId},
+      'greenhouse.fern.sporePacket',
+      {'masterGrowerId': growerId},
     ),
   ],
 })
@@ -995,13 +995,13 @@ New operators for handling NULL values in complex queries (especially with LEFT 
 
 ```dart
 // Method 1: Separate method
-.includeRequired({'appointment': true})  // INNER JOIN
-.include({'consultation': true})          // LEFT JOIN (default)
+.includeRequired({'greenhouse': true})  // INNER JOIN
+.include({'orchid': true})              // LEFT JOIN (default)
 
 // Method 2: Inline specification
 .include({
-  'appointment': {'_joinType': 'inner'},
-  'consultation': {'_joinType': 'left'},
+  'greenhouse': {'_joinType': 'inner'},
+  'orchid': {'_joinType': 'left'},
 })
 ```
 
@@ -1012,31 +1012,33 @@ These features enable complex multi-table queries that previously required raw S
 ```dart
 // Before v0.2.9: Raw SQL required
 final sql = '''
-  SELECT DISTINCT soa."startsAt", soa."endsAt"
-  FROM "SlotOfAppointment" soa
-  INNER JOIN "Appointment" a ON soa."appointmentId" = a.id
-  LEFT JOIN "Consultation" c ON a."consultationId" = c.id
-  LEFT JOIN "ConsultationPlan" cp ON c."consultationPlanId" = cp.id
-  WHERE (cp."consultantProfileId" = $1 OR sp."consultantProfileId" = $1)
-    AND (c."requestStatus" NOT IN ('CANCELLED', 'REJECTED') OR c."requestStatus" IS NULL)
+  SELECT DISTINCT gs."startsAt", gs."endsAt"
+  FROM "GreenhouseShift" gs
+  INNER JOIN "Greenhouse" g ON gs."greenhouseId" = g.id
+  LEFT JOIN "Orchid" o ON g."orchidId" = o.id
+  LEFT JOIN "SeedPacket" sp ON o."seedPacketId" = sp.id
+  LEFT JOIN "Fern" f ON g."fernId" = f.id
+  LEFT JOIN "SporePacket" fp ON f."sporePacketId" = fp.id
+  WHERE (sp."masterGrowerId" = $1 OR fp."masterGrowerId" = $1)
+    AND (o."inspectionStatus" NOT IN ('CANCELLED', 'REJECTED') OR o."inspectionStatus" IS NULL)
 ''';
 
 // After v0.2.9: Full ORM support
 final query = JsonQueryBuilder()
-    .model('SlotOfAppointment')
+    .model('GreenhouseShift')
     .action(QueryAction.findMany)
     .distinct()
-    .selectFields(['startsAt', 'endsAt', 'isTentative'])
-    .includeRequired({'appointment': true})
+    .selectFields(['startsAt', 'endsAt', 'isAutomated'])
+    .includeRequired({'greenhouse': true})
     .where({
       'OR': [
         FilterOperators.relationPath(
-          'appointment.consultation.consultationPlan',
-          {'consultantProfileId': profileId},
+          'greenhouse.orchid.seedPacket',
+          {'masterGrowerId': growerId},
         ),
         FilterOperators.relationPath(
-          'appointment.subscription.subscriptionPlan',
-          {'consultantProfileId': profileId},
+          'greenhouse.fern.sporePacket',
+          {'masterGrowerId': growerId},
         ),
       ],
       'startsAt': FilterOperators.gte(startDate.toIso8601String()),
@@ -1204,14 +1206,14 @@ return result;
   - Fixes data corruption where phone numbers were stored as garbage date values
 
 ### Verified
-- Comprehensive end-to-end testing with complex consultant onboarding:
+- Comprehensive end-to-end testing with one complex grower record:
   - ✅ String fields (name, bio, description, URLs)
-  - ✅ Numeric fields (experience: 15.5 as double)
-  - ✅ DateTime fields (dateOfBirth)
-  - ✅ Enum fields (gender, scheduleType, sessionTypes)
-  - ✅ Array fields (languages with 4 items, toolsAndTechnologies with 20 items)
-  - ✅ Foreign key relations (Domain)
-  - ✅ Many-to-many relations (SubDomains via join table)
+  - ✅ Numeric fields (heightCm: 15.5 as double)
+  - ✅ DateTime fields (plantedAt)
+  - ✅ Enum fields (soilType, lightLevel, bloomColors)
+  - ✅ Array fields (nicknames with 4 items, companionPlants with 20 items)
+  - ✅ Foreign key relations (PlantFamily)
+  - ✅ Many-to-many relations (SubFamily via join table)
   - ✅ Transaction support (atomic operations)
 
 ## [0.1.7] - 2025-12-18

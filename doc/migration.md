@@ -9,11 +9,11 @@ Version 0.2.0 introduces **full compile-time type safety** to the Prisma Flutter
 ### Before (v0.1.0) - Map-based API
 ```dart
 // ❌ Old way - no type safety
-final domain = await prisma.domain.findUnique(
+final category = await prisma.category.findUnique(
   where: {'id': 'abc'},  // Map - no compile-time checking
 );
 
-final domains = await prisma.domain.findMany(
+final categories = await prisma.category.findMany(
   where: {'name': {'contains': 'test'}},  // Nested maps
   orderBy: {'createdAt': 'desc'},
 );
@@ -22,15 +22,15 @@ final domains = await prisma.domain.findMany(
 ### After (v0.2.0) - Type-safe API
 ```dart
 // ✅ New way - full type safety
-final domain = await prisma.domain.findUnique(
-  where: DomainWhereUniqueInput(id: 'abc'),  // Typed input
+final category = await prisma.category.findUnique(
+  where: CategoryWhereUniqueInput(id: 'abc'),  // Typed input
 );
 
-final domains = await prisma.domain.findMany(
-  where: DomainWhereInput(
+final categories = await prisma.category.findMany(
+  where: CategoryWhereInput(
     name: StringFilter(contains: 'test'),  // Type-safe filter
   ),
-  orderBy: DomainOrderByInput(createdAt: SortOrder.desc),
+  orderBy: CategoryOrderByInput(createdAt: SortOrder.desc),
 );
 ```
 

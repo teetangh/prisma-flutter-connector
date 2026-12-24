@@ -94,7 +94,7 @@ class SqlCompiler {
   /// Resolve a Dart field name to its database column name via the registry.
   ///
   /// Handles field-level @map directives transparently (e.g. Dart field
-  /// `status` → column `requestStatus`). Falls back to the field name as-is,
+  /// `status` → column `inspectionStatus`). Falls back to the field name as-is,
   /// so callers that already pass real column names (legacy JsonQueryBuilder
   /// usage) keep working unchanged.
   String _resolveColumnName(String? modelName, String field) {
@@ -904,7 +904,7 @@ class SqlCompiler {
   /// Example (with FILTER clause for conditional aggregations):
   /// ```dart
   /// JsonQueryBuilder()
-  ///   .model('ConsultantReview')
+  ///   .model('GrowerReview')
   ///   .action(QueryAction.aggregate)
   ///   .aggregation({
   ///     '_count': true,  // Total count
@@ -1351,10 +1351,10 @@ RETURNING *
   /// Example:
   /// ```dart
   /// final query = JsonQueryBuilder()
-  ///     .model('SlotOfAppointment')
+  ///     .model('GreenhouseShift')
   ///     .action(QueryAction.create)
   ///     .data({
-  ///       'id': 'slot-123',
+  ///       'id': 'shift-123',
   ///       'startsAt': DateTime.now(),
   ///       'users': {
   ///         'connect': [{'id': 'user-1'}, {'id': 'user-2'}],
@@ -1943,7 +1943,7 @@ RETURNING *
   ///
   /// Generates SQL like:
   /// ```sql
-  /// (SELECT MIN("price") FROM "ConsultationPlan" WHERE "consultantProfileId" = "t0"."id") AS "minPrice"
+  /// (SELECT MIN("price") FROM "SeedPacket" WHERE "masterGrowerId" = "t0"."id") AS "minPrice"
   /// ```
   ///
   /// [computedFields] is a map from alias name to computed field definition.
@@ -2992,19 +2992,19 @@ WHERE $joinTable.$joinColumn = $parentRef.$pkCol''';
 
   /// Build EXISTS clause for deep relation path filtering (v0.2.9+).
   ///
-  /// Handles paths like 'appointment.consultation.consultationPlan'
+  /// Handles paths like 'greenhouse.orchid.seedPacket'
   /// by building an EXISTS subquery that chains JOINs through the relations.
   ///
-  /// Example: For path 'appointment.consultation.consultationPlan'
-  /// on model 'SlotOfAppointment' with where {'consultantProfileId': 'abc'}
+  /// Example: For path 'greenhouse.orchid.seedPacket'
+  /// on model 'GreenhouseShift' with where {'masterGrowerId': 'abc'}
   ///
   /// Generates:
   /// ```sql
   /// EXISTS (
-  ///   SELECT 1 FROM "Appointment" rp1
-  ///   LEFT JOIN "Consultation" rp2 ON rp2."id" = rp1."consultationId"
-  ///   LEFT JOIN "ConsultationPlan" rp3 ON rp3."id" = rp2."consultationPlanId"
-  ///   WHERE rp3."consultantProfileId" = $1 AND rp1."id" = t0."appointmentId"
+  ///   SELECT 1 FROM "Greenhouse" rp1
+  ///   LEFT JOIN "Orchid" rp2 ON rp2."id" = rp1."orchidId"
+  ///   LEFT JOIN "SeedPacket" rp3 ON rp3."id" = rp2."seedPacketId"
+  ///   WHERE rp3."masterGrowerId" = $1 AND rp1."id" = t0."greenhouseId"
   /// )
   /// ```
   (String, List<dynamic>, List<ArgType>) _buildRelationPathFilter({

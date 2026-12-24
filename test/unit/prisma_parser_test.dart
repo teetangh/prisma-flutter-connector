@@ -1090,12 +1090,12 @@ model User {
 
       test('field-level @map sets column name and keeps Dart name', () {
         const schema = '''
-model Consultation {
+model Orchid {
   id     String            @id @default(cuid())
-  status AppointmentStatus @default(PENDING) @map("requestStatus")
+  status OrchidStatus @default(PENDING) @map("inspectionStatus")
 }
 
-enum AppointmentStatus {
+enum OrchidStatus {
   PENDING
   APPROVED
 }
@@ -1105,25 +1105,25 @@ enum AppointmentStatus {
 
         final model = result.models.first;
         final statusField = model.fields.firstWhere((f) => f.name == 'status');
-        expect(statusField.dbName, 'requestStatus');
-        expect(statusField.type, 'AppointmentStatus');
+        expect(statusField.dbName, 'inspectionStatus');
+        expect(statusField.type, 'OrchidStatus');
       });
 
       test('enum-level @@map is not treated as a value', () {
         const schema = '''
-enum AppointmentStatus {
+enum OrchidStatus {
   PENDING
   APPROVED
   REJECTED
 
-  @@map("RequestStatus")
+  @@map("InspectionStatus")
 }
 ''';
 
         final result = parser.parse(schema);
 
         final parsedEnum = result.enums.first;
-        expect(parsedEnum.name, 'AppointmentStatus');
+        expect(parsedEnum.name, 'OrchidStatus');
         expect(parsedEnum.values, ['PENDING', 'APPROVED', 'REJECTED']);
       });
 
@@ -1160,12 +1160,12 @@ model class {
     group('Composite @@id models', () {
       test('model with only composite @@id has no unique scalar fields', () {
         const schema = '''
-model OrgInvoiceCounter {
-  organizationId String
-  fiscalYear     String
+model OrchidBatchCounter {
+  greenhouseId String
+  harvestYear     String
   lastNumber     Int    @default(0)
 
-  @@id([organizationId, fiscalYear])
+  @@id([greenhouseId, harvestYear])
 }
 ''';
 
@@ -1175,11 +1175,11 @@ model OrgInvoiceCounter {
         expect(model.fields.any((f) => (f.isId || f.isUnique) && !f.isRelation),
             false);
         expect(model.hasCompositeId, isTrue);
-        expect(model.compositeId, equals(['organizationId', 'fiscalYear']));
+        expect(model.compositeId, equals(['greenhouseId', 'harvestYear']));
         expect(
             model.compositeUniques,
             equals([
-              ['organizationId', 'fiscalYear']
+              ['greenhouseId', 'harvestYear']
             ]));
       });
 
@@ -1187,13 +1187,13 @@ model OrgInvoiceCounter {
           'supports order-independent @@id and @@unique with named args and sort modifiers',
           () {
         const schema = '''
-model LedgerItem {
+model SeedItem {
   orgId     String
   seqNo     Int
   code      String
   createdAt DateTime
 
-  @@id(name: "pk_ledger", fields: [orgId, seqNo(sort: Desc)])
+  @@id(name: "pk_seed_item", fields: [orgId, seqNo(sort: Desc)])
   @@unique(map: "uq_code_created", fields: [code, createdAt(sort: Desc)], name: "codeCreated")
 }
 ''';
@@ -1215,12 +1215,12 @@ model LedgerItem {
           'single-field @@unique([field]) and @@id([field]) mark the scalar field',
           () {
         const schema = '''
-model SsoProvider {
+model SeedSupplier {
   id         String
-  providerId String
+  supplierId String
 
   @@id([id])
-  @@unique([providerId])
+  @@unique([supplierId])
 }
 ''';
 
@@ -1229,10 +1229,10 @@ model SsoProvider {
         expect(model.hasCompositeId, isFalse);
         expect(model.compositeUniques, isEmpty);
         final idField = model.fields.firstWhere((f) => f.name == 'id');
-        final providerIdField =
-            model.fields.firstWhere((f) => f.name == 'providerId');
+        final supplierIdField =
+            model.fields.firstWhere((f) => f.name == 'supplierId');
         expect(idField.isId, isTrue);
-        expect(providerIdField.isUnique, isTrue);
+        expect(supplierIdField.isUnique, isTrue);
       });
 
       test('supports order-independent @relation attributes', () {
@@ -1275,18 +1275,18 @@ model User {
           'handles comments containing balanced and unbalanced braces inside models',
           () {
         const schema = '''
-model SsoProvider {
+model SeedSupplier {
   id         String @id
-  // slug for /api/auth/sso/.../{providerId}/... and unbalanced } brace
-  providerId String @unique
-  domain     String
+  // slug for /suppliers/.../{supplierId}/... and unbalanced } brace
+  supplierId String @unique
+  region     String
 }
 ''';
 
         final result = parser.parse(schema);
         final model = result.models.first;
         expect(model.fields.map((f) => f.name).toList(),
-            equals(['id', 'providerId', 'domain']));
+            equals(['id', 'supplierId', 'region']));
       });
     });
   });

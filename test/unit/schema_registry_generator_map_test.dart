@@ -20,7 +20,7 @@ void main() {
       const schema = '''
 model User {
   id     String @id
-  status String @map("requestStatus")
+  status String @map("inspectionStatus")
 
   @@map("users")
 }
@@ -41,7 +41,7 @@ model User {
       expect(
           flat,
           contains(
-              "name: 'status', columnName: 'requestStatus', type: 'String'"));
+              "name: 'status', columnName: 'inspectionStatus', type: 'String'"));
 
       // Unmapped field defaults columnName to the field name
       expect(
@@ -67,19 +67,19 @@ model Post {
 
   group('CbSchemaRegistryGenerator one-to-one FK resolution', () {
     test('FK on the target model emits non-owner relation with real FK', () {
-      // Program.licensedSeatConfig has no @relation attrs; the FK lives on
-      // LicensedSeatConfig.programId. The generator must NOT fabricate a
-      // 'licensedSeatConfigId' column on Program.
+      // Greenhouse.mistingZoneConfig has no @relation attrs; the FK lives on
+      // MistingZoneConfig.greenhouseId. The generator must NOT fabricate a
+      // 'mistingZoneConfigId' column on Greenhouse.
       const schema = '''
-model Program {
+model Greenhouse {
   id                 String              @id @default(uuid())
   name               String
-  licensedSeatConfig LicensedSeatConfig?
+  mistingZoneConfig MistingZoneConfig?
 }
 
-model LicensedSeatConfig {
-  programId String  @id
-  program   Program @relation(fields: [programId], references: [id])
+model MistingZoneConfig {
+  greenhouseId String  @id
+  greenhouse   Greenhouse @relation(fields: [greenhouseId], references: [id])
   seats     Int
 }
 ''';
@@ -90,22 +90,22 @@ model LicensedSeatConfig {
 
       expect(
         flat,
-        contains("'licensedSeatConfig': RelationInfo.oneToOne( "
-                "name: 'licensedSeatConfig', "
-                "targetModel: 'LicensedSeatConfig', "
-                "foreignKey: 'programId', "
+        contains("'mistingZoneConfig': RelationInfo.oneToOne( "
+                "name: 'mistingZoneConfig', "
+                "targetModel: 'MistingZoneConfig', "
+                "foreignKey: 'greenhouseId', "
                 "isOwner: false"
             .replaceAll(RegExp(r'\s+'), ' ')),
       );
-      expect(flat, isNot(contains('licensedSeatConfigId')));
+      expect(flat, isNot(contains('mistingZoneConfigId')));
 
       // The owning side keeps its own FK and owner flag
       expect(
         flat,
-        contains("'program': RelationInfo.oneToOne( "
-                "name: 'program', "
-                "targetModel: 'Program', "
-                "foreignKey: 'programId', "
+        contains("'greenhouse': RelationInfo.oneToOne( "
+                "name: 'greenhouse', "
+                "targetModel: 'Greenhouse', "
+                "foreignKey: 'greenhouseId', "
                 "isOwner: true"
             .replaceAll(RegExp(r'\s+'), ' ')),
       );

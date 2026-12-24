@@ -457,10 +457,10 @@ class QueryExecutor
   /// ```dart
   /// final result = await executor.executeMutationWithRelations(
   ///   JsonQueryBuilder()
-  ///       .model('SlotOfAppointment')
+  ///       .model('GreenhouseShift')
   ///       .action(QueryAction.create)
   ///       .data({
-  ///         'id': 'slot-123',
+  ///         'id': 'shift-123',
   ///         'startsAt': DateTime.now(),
   ///         'users': {
   ///           'connect': [{'id': 'user-1'}],
@@ -526,9 +526,9 @@ class QueryExecutor
   /// ```dart
   /// final result = await executor.executeMutationWithRelationsAtomic(
   ///   JsonQueryBuilder()
-  ///       .model('SlotOfAppointment')
+  ///       .model('GreenhouseShift')
   ///       .action(QueryAction.update)
-  ///       .where({'id': 'slot-123'})
+  ///       .where({'id': 'shift-123'})
   ///       .data({
   ///         'users': {
   ///           'connect': [{'id': 'user-1'}],

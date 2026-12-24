@@ -361,7 +361,7 @@ class CbModelGenerator {
   }
 
   /// The generated compound-unique input type name, e.g.
-  /// `OrgInvoiceCounterOrganizationIdFiscalYearCompoundUnique`.
+  /// `OrchidBatchCounterGreenhouseIdHarvestYearCompoundUnique`.
   String _compoundTypeName(PrismaModel model, List<String> key) =>
       '${model.name}${key.map((k) => k[0].toUpperCase() + k.substring(1)).join()}CompoundUnique';
 
@@ -729,9 +729,9 @@ class CbModelGenerator {
   /// Plain write-input names that more than one relation would produce.
   ///
   /// The plain name joins the model name and the field name, so two relations
-  /// can spell the same class: `Organization.invoiceReceipts` and
-  /// `OrganizationInvoice.receipts` are both
-  /// `OrganizationInvoiceReceiptsWriteInput`. Two classes with one name make
+  /// can spell the same class: `Greenhouse.batchLabels` and
+  /// `GreenhouseBatch.labels` are both
+  /// `GreenhouseBatchLabelsWriteInput`. Two classes with one name make
   /// the generated barrel fail to compile.
   late final Set<String> _ambiguousWriteTypeNames = () {
     final seen = <String>{};

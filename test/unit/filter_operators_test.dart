@@ -374,13 +374,13 @@ void main() {
       test('can be used in where clause', () {
         // This simulates the intended usage
         final whereClause = {
-          'consultationPlans': FilterOperators.some({
+          'seedPackets': FilterOperators.some({
             'price': FilterOperators.lte(5000),
           }),
         };
 
         expect(whereClause, {
-          'consultationPlans': {
+          'seedPackets': {
             'some': {
               'price': {'lte': 5000}
             }
